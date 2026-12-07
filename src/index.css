@@ -10,11 +10,15 @@
     --heritage-gold: #b1975c;
   }
 
+  html,
   body {
     font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', 'Noto Sans KR', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: #faf9f5;
     color: #102b1e;
+    width: 100%;
+    max-width: 100vw;
     overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
   }
 
   .font-luxury {

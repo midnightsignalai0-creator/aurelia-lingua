@@ -58,7 +58,7 @@ const MainShell: React.FC = () => {
   };
 
   return (
-    <div className="bg-atelier-canvas flex min-h-screen flex-col lg:flex-row">
+    <div className="bg-atelier-canvas flex min-h-screen w-full max-w-full flex-col overflow-x-hidden lg:flex-row">
       {/* Clean White Luxury Left Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-[#E8E5D8] bg-white p-5 lg:flex">
         <div>
@@ -149,17 +149,17 @@ const MainShell: React.FC = () => {
       </aside>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Crisp White Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-[#E8E5D8] bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="lg:hidden">
-                <AureliaCrestIcon size={32} />
+        <header className="sticky top-0 z-30 border-b border-[#E8E5D8] bg-white/95 px-3 py-2.5 backdrop-blur-md sm:px-6 sm:py-3">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="shrink-0 lg:hidden">
+                <AureliaCrestIcon size={28} />
               </div>
               <button
                 onClick={() => setLanguageModalOpen(true)}
-                className="flex items-center gap-2 rounded-full border border-[#D7C8A5] bg-[#FAF9F5] px-3 py-1.5 text-xs font-bold text-[#102B1E] transition hover:border-[#102B1E]"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#D7C8A5] bg-[#FAF9F5] px-2.5 py-1.5 text-xs font-bold text-[#102B1E] transition hover:border-[#102B1E] sm:gap-2 sm:px-3"
               >
                 <CountryFlag countryCode={activeLang.countryCode} size="sm" label={activeLang.nameEn} />
                 <span className="hidden sm:inline">
@@ -169,11 +169,11 @@ const MainShell: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
               {/* Flame Streak */}
               <button
                 onClick={() => setStreakModalOpen(true)}
-                className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-bold transition sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                   state.litToday
                     ? 'border-[#B1975C] bg-[#FAF5E8] text-[#102B1E]'
                     : 'border-[#E8E5D8] bg-[#FAF9F5] text-[#375D4B] hover:border-[#B1975C]'
@@ -181,7 +181,7 @@ const MainShell: React.FC = () => {
                 title={t(ui, 'streakTitle')}
               >
                 <LuxuryFlameIcon
-                  size={17}
+                  size={15}
                   lit={state.litToday}
                   className={state.litToday ? 'animate-flame' : ''}
                 />
@@ -191,18 +191,18 @@ const MainShell: React.FC = () => {
               {/* Gems */}
               <button
                 onClick={() => setActiveTab('boutique')}
-                className="flex items-center gap-1.5 rounded-full border border-[#E8E5D8] bg-[#FAF9F5] px-3 py-1.5 text-xs font-bold text-[#102B1E] transition hover:border-[#375D4B]"
+                className="flex items-center gap-1 rounded-full border border-[#E8E5D8] bg-[#FAF9F5] px-2 py-1 text-[11px] font-bold text-[#102B1E] transition hover:border-[#375D4B] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
               >
-                <CrystalGemIcon size={15} />
+                <CrystalGemIcon size={14} />
                 <span>{state.gems}</span>
               </button>
 
               {/* 10 Hearts Pill */}
               <button
                 onClick={() => setActiveTab('boutique')}
-                className="flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:border-rose-400"
+                className="flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 transition hover:border-rose-400 sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
               >
-                <RubyHeartIcon size={15} lit={state.hearts > 0} />
+                <RubyHeartIcon size={14} lit={state.hearts > 0} />
                 <span>
                   {state.hearts}/{state.maxHearts}
                 </span>
@@ -211,7 +211,7 @@ const MainShell: React.FC = () => {
               {/* Native Learner Country Switcher */}
               <button
                 onClick={cycleNativeLang}
-                className="flex items-center gap-1.5 rounded-full border border-[#D7C8A5] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#102B1E] transition hover:border-[#102B1E]"
+                className="flex items-center gap-1 rounded-full border border-[#D7C8A5] bg-white px-2 py-1 text-[11px] font-bold text-[#102B1E] transition hover:border-[#102B1E] sm:gap-1.5 sm:px-2.5 sm:py-1.5"
                 title={t(ui, 'selectNativeUi')}
               >
                 <CountryFlag countryCode={nativeProfile.countryCode} size="xs" />
@@ -221,7 +221,7 @@ const MainShell: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-6 sm:px-6 lg:px-8">
+        <main className="w-full min-w-0 flex-1 px-3.5 pt-4 sm:px-6 sm:pt-6 lg:px-8">
           {activeTab === 'learn' && <LearningPath />}
           {activeTab === 'practice' && <PracticeStudio />}
           {activeTab === 'ranking' && <RankingView />}

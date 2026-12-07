@@ -38,7 +38,8 @@ import {
 import { CountryFlag } from './icons/CountryFlag';
 import { playCorrectChime, playTileClick } from '../utils/audio';
 
-const NODE_OFFSETS = [0, 52, 0, -52, 0, 48];
+const NODE_OFFSETS_DESKTOP = [0, 48, 0, -48, 0, 44];
+const NODE_OFFSETS_MOBILE = [0, 22, 0, -22, 0, 20];
 
 function renderLessonGlyph(
   icon: LessonDefinition['icon'],
@@ -196,30 +197,30 @@ export const LearningPath: React.FC = () => {
   const chestClaimed = Boolean(state.claimedChests[chestKey]);
 
   return (
-    <div className="mx-auto max-w-6xl pb-24">
-      <div className="grid items-start gap-8 xl:grid-cols-12">
-        {/* === CENTER LEARNING PATH (8 cols) === */}
-        <div className="xl:col-span-8">
+    <div className="mx-auto w-full max-w-6xl overflow-x-hidden pb-24">
+      <div className="grid w-full items-start gap-6 xl:grid-cols-12 xl:gap-8">
+        {/* === CENTER LEARNING PATH (8 cols — min-w-0 prevents horizontal flex/grid blow-out on mobile!) === */}
+        <div className="min-w-0 w-full xl:col-span-8">
           {/* Active Course Editorial Bento Header */}
-          <div className="luxury-card animate-card-in mb-5 rounded-3xl p-5 sm:p-6">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] shadow-xs">
-                  <CountryFlag countryCode={activeLang.countryCode} size="xl" label={activeLang.nameEn} />
+          <div className="luxury-card animate-card-in mb-4 rounded-3xl p-4 sm:mb-5 sm:p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] shadow-xs sm:h-16 sm:w-16">
+                  <CountryFlag countryCode={activeLang.countryCode} size="lg" label={activeLang.nameEn} />
                 </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#102B1E] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E8E5D8]">
-                      10 {ui === 'th' ? 'เซกชัน' : 'Sections'} · 200 {ui === 'th' ? 'ยูนิต' : 'Units'}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span className="rounded-full bg-[#102B1E] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E8E5D8]">
+                      10 {ui === 'th' ? 'เซกชัน' : 'Sec'} · 200 {ui === 'th' ? 'ยูนิต' : 'Units'}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#D7C8A5] bg-[#FAF9F5] px-2 py-0.5 text-[10px] font-semibold text-[#375D4B]">
                       <Volume2 size={10} className="text-[#B1975C]" />
                       {t(ui, 'nativeVoiceBadge')}
                     </span>
                   </div>
-                  <h1 className="font-luxury mt-1 text-2xl font-bold text-[#102B1E] sm:text-3xl">
+                  <h1 className="font-luxury mt-0.5 truncate text-xl font-bold text-[#102B1E] sm:mt-1 sm:text-3xl">
                     {ui === 'th' ? activeLang.nameTh : activeLang.nameEn}{' '}
-                    <span className="text-lg font-normal text-[#375D4B]">· {activeLang.nativeName}</span>
+                    <span className="text-sm font-normal text-[#375D4B] sm:text-lg">· {activeLang.nativeName}</span>
                   </h1>
                 </div>
               </div>
@@ -229,7 +230,7 @@ export const LearningPath: React.FC = () => {
                   playTileClick(state.soundEnabled);
                   setLanguageModalOpen(true);
                 }}
-                className="porcelain-button inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold"
+                className="porcelain-button inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold sm:py-2.5"
               >
                 <Globe2 size={15} className="text-[#375D4B]" />
                 <span>{ui === 'th' ? 'เปลี่ยนภาษา' : 'Languages'}</span>
@@ -238,40 +239,40 @@ export const LearningPath: React.FC = () => {
             </div>
 
             {/* Clean Luxury SaaS Bento KPI Strip */}
-            <div className="mt-5 grid grid-cols-3 gap-2.5">
-              <div className="rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] px-3.5 py-2.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#375D4B]">
-                  {ui === 'th' ? 'เซกชันที่ปลดล็อก' : 'Unlocked Sections'}
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:gap-2.5">
+              <div className="min-w-0 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                <div className="truncate text-[9px] font-bold uppercase tracking-wider text-[#375D4B] sm:text-[10px]">
+                  {ui === 'th' ? 'เซกชัน' : 'Sections'}
                 </div>
-                <div className="mt-0.5 text-base font-bold text-[#102B1E]">
+                <div className="mt-0.5 text-sm font-bold text-[#102B1E] sm:text-base">
                   {highestUnlockedSection}
-                  <span className="text-xs font-medium text-[#B1975C]">/10</span>
+                  <span className="text-[11px] font-medium text-[#B1975C] sm:text-xs">/10</span>
                 </div>
               </div>
-              <div className="rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] px-3.5 py-2.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#375D4B]">
-                  {ui === 'th' ? 'เป้าหมายไฟ 30 วัน' : '30-Day Target'}
+              <div className="min-w-0 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                <div className="truncate text-[9px] font-bold uppercase tracking-wider text-[#375D4B] sm:text-[10px]">
+                  {ui === 'th' ? 'เป้าไฟ 30 วัน' : '30d Flame'}
                 </div>
-                <div className="mt-0.5 text-base font-bold text-[#102B1E]">
+                <div className="mt-0.5 text-sm font-bold text-[#102B1E] sm:text-base">
                   {state.currentStreak}
-                  <span className="text-xs font-medium text-[#B1975C]">/{state.streakTargetDays}d</span>
+                  <span className="text-[11px] font-medium text-[#B1975C] sm:text-xs">/{state.streakTargetDays}d</span>
                 </div>
               </div>
-              <div className="rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] px-3.5 py-2.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#375D4B]">
-                  {ui === 'th' ? 'หัวใจคงเหลือ' : 'Hearts'}
+              <div className="min-w-0 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                <div className="truncate text-[9px] font-bold uppercase tracking-wider text-[#375D4B] sm:text-[10px]">
+                  {ui === 'th' ? 'หัวใจ' : 'Hearts'}
                 </div>
-                <div className="mt-0.5 text-base font-bold text-rose-700">
+                <div className="mt-0.5 text-sm font-bold text-rose-700 sm:text-base">
                   {state.hearts}
-                  <span className="text-xs font-medium text-[#375D4B]">/{state.maxHearts}</span>
+                  <span className="text-[11px] font-medium text-[#375D4B] sm:text-xs">/{state.maxHearts}</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* === 10-SECTION SELECTOR STRIP (Section 1 .. Section 10) === */}
-          <div className="luxury-card mb-5 rounded-3xl p-4">
-            <div className="mb-2.5 flex items-center justify-between">
+          <div className="luxury-card mb-4 w-full min-w-0 rounded-3xl p-3.5 sm:mb-5 sm:p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#102B1E]">
                 <Layers size={15} className="text-[#B1975C]" />
                 <span>{ui === 'th' ? 'เลือกเซกชัน (10 เซกชัน · A1 → C2)' : 'Select Section (10 Sections · A1 → C2)'}</span>
@@ -429,15 +430,15 @@ export const LearningPath: React.FC = () => {
           ) : (
             <>
               {/* === 20-UNIT THEMATIC NAVIGATOR INSIDE ACTIVE SECTION === */}
-              <div className="luxury-card mb-6 rounded-3xl p-4 sm:p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-widest text-[#B1975C]">
+              <div className="luxury-card mb-5 w-full min-w-0 overflow-hidden rounded-3xl p-4 sm:mb-6 sm:p-5">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[10px] font-bold uppercase tracking-widest text-[#B1975C]">
                       {ui === 'th'
-                        ? `เซกชัน ${activeSection.number} · ทั้งหมด 20 ยูนิตตามหมวดหมู่`
+                        ? `เซกชัน ${activeSection.number} · 20 ยูนิตตามหมวดหมู่`
                         : `Section ${activeSection.number} · 20 Thematic Units`}
                     </div>
-                    <div className="text-sm font-bold text-[#102B1E]">
+                    <div className="truncate text-sm font-bold text-[#102B1E]">
                       Unit {activeUnit.number}: {ui === 'th' ? activeUnit.titleTh : activeUnit.titleEn}
                     </div>
                   </div>
@@ -448,24 +449,24 @@ export const LearningPath: React.FC = () => {
                       playTileClick(state.soundEnabled);
                       setShowAllUnitsGrid((v) => !v);
                     }}
-                    className="porcelain-button rounded-xl px-3 py-1.5 text-[11px] font-bold"
+                    className="porcelain-button shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold"
                   >
                     {showAllUnitsGrid
                       ? ui === 'th'
-                        ? 'ย่อรายการยูนิต'
+                        ? 'ย่อยูนิต'
                         : 'Compact'
                       : ui === 'th'
-                        ? 'ดูครบทั้ง 20 ยูนิต'
-                        : 'View All 20 Units'}
+                        ? 'ดูทั้ง 20 ยูนิต'
+                        : 'All 20 Units'}
                   </button>
                 </div>
 
-                {/* Compact Scrollable or Full 20-Unit Category Grid */}
+                {/* Compact Scrollable or Full 20-Unit Category Grid (strictly contained within parent width!) */}
                 <div
                   className={
                     showAllUnitsGrid
                       ? 'grid grid-cols-2 gap-2 sm:grid-cols-4'
-                      : 'flex gap-2 overflow-x-auto pb-1.5'
+                      : 'flex w-full max-w-full gap-2 overflow-x-auto pb-1.5 [-webkit-overflow-scrolling:touch]'
                   }
                 >
                   {activeSection.units.map((u) => {
@@ -559,7 +560,11 @@ export const LearningPath: React.FC = () => {
                     const crowned = completedRounds >= lesson.maxRounds;
                     const isCurrent = lesson.id === nextActiveLessonId;
                     const isSelected = selectedLessonId === lesson.id;
-                    const offset = NODE_OFFSETS[idx % NODE_OFFSETS.length];
+                    const isMobileWidth =
+                      typeof window !== 'undefined' && window.innerWidth < 640;
+                    const offset = (isMobileWidth ? NODE_OFFSETS_MOBILE : NODE_OFFSETS_DESKTOP)[
+                      idx % NODE_OFFSETS_DESKTOP.length
+                    ];
 
                     const nextRoundNum = Math.min(lesson.maxRounds, completedRounds + 1);
                     const nextRoundWords = getActiveWordCountForRound(
@@ -660,8 +665,8 @@ export const LearningPath: React.FC = () => {
                           {/* Expandable Lesson Launch Card showing Progressive Vocabulary Growth */}
                           {isSelected && (
                             <div
-                              className="luxury-card animate-card-in mt-3 w-72 rounded-2xl p-4 text-left sm:w-84"
-                              style={{ transform: `translateX(${-offset * 0.5}px)` }}
+                              className="luxury-card animate-card-in mt-3 w-[min(90vw,320px)] rounded-2xl p-4 text-left sm:w-84"
+                              style={{ transform: `translateX(${-offset}px)` }}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div>
