@@ -133,12 +133,26 @@ export const LearningPath: React.FC = () => {
 
   const isLessonUnlockedInUnit = (lesson: LessonDefinition): boolean => {
     if (!isUnitUnlocked) return false;
-    if (lesson.order === 1 || lesson.isScriptLesson) return true;
+    // Lesson 1 is always open; Lesson 2 tracing is also immediately open for eager beginners!
+    if (lesson.order === 1 || (lesson.order === 2 && lesson.isScriptLesson)) return true;
     const idx = unitLessons.findIndex((l) => l.id === lesson.id);
     if (idx <= 0) return true;
     const prev = unitLessons[idx - 1];
     const gate = prev?.isScriptLesson && idx >= 2 ? unitLessons[idx - 2] : prev;
     return (langProgress[gate.id]?.completedRounds ?? 0) >= 1;
+  };
+
+  const difficultyBadgeFor = (diff?: LessonDefinition['difficulty']) => {
+    if (diff === 'starter') {
+      return { text: t(ui, 'diffStarter'), cls: 'border-[#375D4B]/30 bg-[#EEF5F1] text-[#102B1E]' };
+    }
+    if (diff === 'easy') {
+      return { text: t(ui, 'diffEasy'), cls: 'border-[#D7C8A5] bg-[#FFFDF7] text-[#375D4B]' };
+    }
+    if (diff === 'medium') {
+      return { text: t(ui, 'diffMedium'), cls: 'border-[#B1975C]/50 bg-[#FAF5E8] text-[#102B1E]' };
+    }
+    return { text: t(ui, 'diffHard'), cls: 'border-[#102B1E]/25 bg-[#102B1E] text-[#F5D996]' };
   };
 
   const nextActiveLessonId = useMemo(() => {
@@ -569,9 +583,19 @@ export const LearningPath: React.FC = () => {
                 <div className="luxury-card-ivory mb-6 rounded-3xl p-5">
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
-                      <span className="rounded-full bg-[#102B1E] px-2.5 py-0.5 text-[10px] font-bold text-[#E8E5D8]">
-                        UNIT {activeUnit.number} / 20 · {ui === 'th' ? activeUnit.categoryTh : activeUnit.categoryEn}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-[#102B1E] px-2.5 py-0.5 text-[10px] font-bold text-[#E8E5D8]">
+                          UNIT {activeUnit.number} / 20 · {ui === 'th' ? activeUnit.categoryTh : activeUnit.categoryEn}
+                        </span>
+                        {(() => {
+                          const b = difficultyBadgeFor(unitLessons[0]?.difficulty);
+                          return (
+                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${b.cls}`}>
+                              {b.text}
+                            </span>
+                          );
+                        })()}
+                      </div>
                       <h3 className="font-luxury mt-1 text-2xl font-bold text-[#102B1E]">
                         {ui === 'th' ? activeUnit.titleTh : activeUnit.titleEn}
                       </h3>
@@ -781,15 +805,29 @@ export const LearningPath: React.FC = () => {
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div>
-                                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#B1975C]">
-                                    {t(ui, 'roundLabel')} {nextRoundNum}/{lesson.maxRounds} ·{' '}
-                                    {lesson.isScriptLesson
-                                      ? ui === 'th'
-                                        ? '3 รอบวาดอักษร'
-                                        : '3 Writing Reps'
-                                      : ui === 'th'
-                                        ? `${nextRoundWords} คำศัพท์`
-                                        : `${nextRoundWords} Words`}
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#B1975C]">
+                                    <span>
+                                      {t(ui, 'roundLabel')} {nextRoundNum}/{lesson.maxRounds} ·{' '}
+                                      {lesson.isScriptLesson
+                                        ? ui === 'th'
+                                          ? '3 รอบวาดอักษร'
+                                          : '3 Writing Reps'
+                                        : lesson.isAlphabetLesson
+                                          ? ui === 'th'
+                                            ? `${nextRoundWords} ตัวอักษร`
+                                            : `${nextRoundWords} Chars`
+                                          : ui === 'th'
+                                            ? `${nextRoundWords} คำศัพท์`
+                                            : `${nextRoundWords} Words`}
+                                    </span>
+                                    {(() => {
+                                      const db = difficultyBadgeFor(lesson.difficulty);
+                                      return (
+                                        <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold normal-case tracking-normal ${db.cls}`}>
+                                          {db.text}
+                                        </span>
+                                      );
+                                    })()}
                                   </div>
                                   <h4 className="font-luxury text-xl font-bold text-[#102B1E]">
                                     {ui === 'th' ? lesson.titleTh : lesson.titleEn}

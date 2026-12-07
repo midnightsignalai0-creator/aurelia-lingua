@@ -875,6 +875,11 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
 
   const sentenceKindLabel = () => {
     const kind = currentExercise?.sentenceKind;
+    if (kind === 'letter')
+      return {
+        text: t(ui, 'letterTag'),
+        cls: 'bg-[#EEF5F1] text-[#102B1E] border-[#375D4B]/30',
+      };
     if (kind === 'question')
       return {
         text: t(ui, 'dialogueQuestionTag'),
@@ -1445,11 +1450,22 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             </div>
 
             <div className="mb-4 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-4 sm:p-5">
-              <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
-                {t(ui, 'tapWordInfo')}
-              </div>
-
-              {renderInteractiveTokens(currentExercise.phrase.tokens)}
+              {currentExercise.sentenceKind === 'letter' ? (
+                <button
+                  type="button"
+                  onClick={() => playNativeAudio(currentExercise.phrase.target, false)}
+                  className="mx-auto flex h-24 min-w-[96px] items-center justify-center rounded-3xl border-2 border-[#D7C8A5] bg-white px-5 text-5xl font-bold text-[#102B1E] shadow-xs transition hover:border-[#102B1E] sm:h-28 sm:min-w-[112px] sm:text-6xl"
+                >
+                  {currentExercise.phrase.target}
+                </button>
+              ) : (
+                <>
+                  <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
+                    {t(ui, 'tapWordInfo')}
+                  </div>
+                  {renderInteractiveTokens(currentExercise.phrase.tokens)}
+                </>
+              )}
               {renderReadingGuidePill()}
 
               <div className="mt-2.5 flex justify-center">
@@ -1466,6 +1482,16 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                   </button>
                 </div>
               </div>
+
+              {currentExercise.sentenceKind === 'letter' &&
+                (currentExercise.phrase.tipTh || currentExercise.phrase.tipEn) && (
+                  <div className="mt-1.5 text-[11px] text-[#375D4B]">
+                    {ui === 'th' ? 'ตัวอย่าง:' : 'Example:'}{' '}
+                    <span className="font-bold text-[#102B1E]">
+                      {ui === 'th' ? currentExercise.phrase.tipTh : currentExercise.phrase.tipEn}
+                    </span>
+                  </div>
+                )}
 
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <button
@@ -1559,21 +1585,55 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
               <div className="flex min-w-0 items-center gap-2">
                 <AcousticWaveIcon size={21} />
                 <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
-                  {t(ui, 'listenChoiceTitle')}
+                  {currentExercise.sentenceKind === 'letter'
+                    ? t(ui, 'listenLetterTitle')
+                    : t(ui, 'listenChoiceTitle')}
                 </span>
               </div>
-              <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${kindPill.cls}`}>
-                {kindPill.text}
-              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {currentExercise.sentenceKind === 'letter' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowHint((h) => !h)}
+                    className="porcelain-button inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  >
+                    <Eye size={11} className="text-[#375D4B]" />
+                    <span>{t(ui, 'hintBtn')}</span>
+                  </button>
+                )}
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${kindPill.cls}`}>
+                  {kindPill.text}
+                </span>
+              </div>
             </div>
 
             <div className="mb-3.5 flex flex-col items-center rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3.5 text-center sm:mb-4 sm:p-5">
-              <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
-                {t(ui, 'tapWordInfo')}
-              </div>
-
-              {renderInteractiveTokens(currentExercise.phrase.tokens)}
-              {renderReadingGuidePill()}
+              {currentExercise.sentenceKind === 'letter' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => playNativeAudio(currentExercise.phrase.target, false)}
+                    className="flex h-22 min-w-[88px] items-center justify-center rounded-3xl border-2 border-[#D7C8A5] bg-white px-5 text-5xl font-bold text-[#102B1E] shadow-xs transition hover:border-[#102B1E] sm:h-26 sm:min-w-[108px] sm:text-6xl"
+                    title={t(ui, 'listenNormal')}
+                  >
+                    {currentExercise.phrase.target}
+                  </button>
+                  {(showHint || feedback !== 'idle') && renderReadingGuidePill()}
+                  {showHint && (currentExercise.phrase.tipTh || currentExercise.phrase.tipEn) && (
+                    <div className="mt-1 text-[11px] text-[#375D4B]">
+                      {ui === 'th' ? currentExercise.phrase.tipTh : currentExercise.phrase.tipEn}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
+                    {t(ui, 'tapWordInfo')}
+                  </div>
+                  {renderInteractiveTokens(currentExercise.phrase.tokens)}
+                  {renderReadingGuidePill()}
+                </>
+              )}
 
               <div className="mt-3 flex gap-2">
                 <button

@@ -94,6 +94,8 @@ export interface PhraseItem {
   tipTh?: string;
 }
 
+export type DifficultyLevel = 'starter' | 'easy' | 'medium' | 'hard';
+
 export interface LessonDefinition {
   id: string;
   sectionId: string;
@@ -106,12 +108,16 @@ export interface LessonDefinition {
   icon: 'compass' | 'spark' | 'mic' | 'wave' | 'crown' | 'chalice' | 'gem' | 'quill';
   maxRounds: number;
   xpReward: number;
-  /** 8–10 phrases so Round 1 teaches 4, Round 2 adds +2 (6), Round 3 adds +2 (8), Round 4 reviews all 8–10! */
+  /** 8–10 phrases/characters so Round 1 teaches 4, Round 2 adds +2 (6), Round 3 adds +2 (8), Round 4 reviews all 8–10! */
   phrases: PhraseItem[];
   /** If true, phrases are English/Thai semantic seeds hydrated into the target language via Google Translate when launched */
   needsTranslation?: boolean;
   traceChars?: TraceCharacterItem[];
   isScriptLesson?: boolean;
+  /** True for Step-0 beginner alphabet / character / phonics recognition lessons (e.g., Hiragana あいうえお) */
+  isAlphabetLesson?: boolean;
+  /** Progressive difficulty curve: starter (letters/sounds) -> easy (1-2 words) -> medium (phrases + 1 Q&A) -> hard (sentences + 2 Q&A) */
+  difficulty?: DifficultyLevel;
   isSectionReview?: boolean;
 }
 
@@ -152,7 +158,7 @@ export type ExerciseType =
   | 'trace-script'
   | 'dialogue-qa';
 
-export type SentenceKind = 'word' | 'statement' | 'question';
+export type SentenceKind = 'letter' | 'word' | 'statement' | 'question';
 
 export interface DialogueQAItem {
   id: string;
