@@ -73,7 +73,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const sl = (url.searchParams.get('sl') || 'auto').trim();
       const tl = (url.searchParams.get('tl') || 'en').trim();
-      const q = (url.searchParams.get('q') || '').trim().slice(0, 300);
+      const q = (url.searchParams.get('q') || '').trim().slice(0, 1200);
       if (!q) {
         res.statusCode = 400;
         res.setHeader('Content-Type', 'application/json');

@@ -2,7 +2,7 @@ export default async function handler(req, res) {
   try {
     const sl = String(req.query?.sl || 'auto').trim();
     const tl = String(req.query?.tl || 'en').trim();
-    const q = String(req.query?.q || '').trim().slice(0, 300);
+    const q = String(req.query?.q || '').trim().slice(0, 1200);
 
     if (!q) {
       res.status(400).json({ error: 'Missing q' });

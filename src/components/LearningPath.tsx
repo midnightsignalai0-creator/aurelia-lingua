@@ -19,6 +19,7 @@ import {
 import { useApp } from '../context/AppContext';
 import {
   buildSkipExamLesson,
+  buildSkipUnitExamLesson,
   getActiveWordCountForRound,
   getSectionsForLanguage,
 } from '../data/curriculum';
@@ -107,13 +108,28 @@ export const LearningPath: React.FC = () => {
     sections.find((s) => s.number === selectedSectionNum) ?? sections[0];
   const isSectionUnlocked = activeSection.number <= highestUnlockedSection;
 
+  // Enforce sequential Unit unlocking (Unit 1 starts unlocked; finish a unit's final review OR pass the Skip Unit Exam!)
+  const unitLockKey = `${activeLang.code}-s${activeSection.number}`;
+  const storedUnitMax = state.unlockedUnits?.[unitLockKey] ?? 1;
+  const highestUnlockedUnit = useMemo(() => {
+    let earned = storedUnitMax;
+    for (const u of activeSection.units) {
+      const reviewLesson = u.lessons.find((l) => l.isSectionReview) ?? u.lessons[u.lessons.length - 1];
+      if (reviewLesson && (langProgress[reviewLesson.id]?.completedRounds ?? 0) >= 1) {
+        earned = Math.max(earned, Math.min(20, u.number + 1));
+      }
+    }
+    return earned;
+  }, [activeSection.units, langProgress, storedUnitMax]);
+
   const activeUnit =
     activeSection.units.find((u) => u.number === selectedUnitNum) ?? activeSection.units[0];
+  const isUnitUnlocked = isSectionUnlocked && activeUnit.number <= highestUnlockedUnit;
 
   const unitLessons = activeUnit.lessons;
 
   const isLessonUnlockedInUnit = (lesson: LessonDefinition): boolean => {
-    if (!isSectionUnlocked) return false;
+    if (!isUnitUnlocked) return false;
     if (lesson.order === 1 || lesson.isScriptLesson) return true;
     const idx = unitLessons.findIndex((l) => l.id === lesson.id);
     if (idx <= 0) return true;
@@ -158,7 +174,7 @@ export const LearningPath: React.FC = () => {
 
   const launchLesson = (
     lesson: LessonDefinition,
-    modeFilter: 'all' | 'speak' | 'listen' = 'all'
+    modeFilter: 'all' | 'speak' | 'listen' | 'dialogue' = 'all'
   ) => {
     playTileClick(state.soundEnabled);
     const doneRounds = langProgress[lesson.id]?.completedRounds ?? 0;
@@ -184,6 +200,24 @@ export const LearningPath: React.FC = () => {
       modeFilter: 'all',
       isSkipExam: true,
       targetSectionNumber: targetSecNum,
+      maxExamMistakes: 3,
+    });
+  };
+
+  const launchSkipUnitExam = (secNum: number, targetUnitNum: number) => {
+    playTileClick(state.soundEnabled);
+    const examLesson = buildSkipUnitExamLesson(activeLang.code, secNum, targetUnitNum, ui);
+    startLessonSession({
+      languageCode: activeLang.code,
+      sectionId: `sec-${secNum}`,
+      unitId: `s${secNum}-u${targetUnitNum}`,
+      lesson: examLesson,
+      roundNumber: 1,
+      modeFilter: 'all',
+      isSkipExam: true,
+      isUnitSkipExam: true,
+      targetSectionNumber: secNum,
+      targetUnitNumber: targetUnitNum,
       maxExamMistakes: 3,
     });
   };
@@ -283,10 +317,8 @@ export const LearningPath: React.FC = () => {
                   className="inline-flex items-center gap-1 rounded-full border border-[#B1975C] bg-[#FFF4D2] px-3 py-1 text-[11px] font-bold text-[#102B1E] hover:bg-[#FCEBB8]"
                 >
                   <FastForward size={12} className="text-[#B1975C]" />
-                  <span>
-                    {ui === 'th'
-                      ? `สอบข้ามสู่เซกชัน ${highestUnlockedSection + 1}`
-                      : `Skip to Sec ${highestUnlockedSection + 1}`}
+                  <span className="truncate">
+                    {t(ui, 'skipExamTag')} · S{highestUnlockedSection + 1}
                   </span>
                 </button>
               )}
@@ -371,9 +403,7 @@ export const LearningPath: React.FC = () => {
                 >
                   <FastForward size={15} />
                   <span>
-                    {ui === 'th'
-                      ? `สอบข้ามสู่เซกชัน ${activeSection.number}`
-                      : `Take Skip Exam`}
+                    {t(ui, 'startSectionSkipExam')}
                   </span>
                 </button>
               )}
@@ -421,9 +451,7 @@ export const LearningPath: React.FC = () => {
               >
                 <FastForward size={17} />
                 <span>
-                  {ui === 'th'
-                    ? `เริ่มสอบเลื่อนขั้นสู่เซกชัน ${activeSection.number}`
-                    : `Start Section ${activeSection.number} Skip Exam`}
+                  {t(ui, 'startSectionSkipExam')} (S{activeSection.number})
                 </span>
               </button>
             </div>
@@ -471,6 +499,7 @@ export const LearningPath: React.FC = () => {
                 >
                   {activeSection.units.map((u) => {
                     const isActive = u.number === selectedUnitNum;
+                    const uUnlocked = u.number <= highestUnlockedUnit;
                     const uDone = u.lessons.reduce(
                       (acc, l) => acc + Math.min(l.maxRounds, langProgress[l.id]?.completedRounds ?? 0),
                       0
@@ -488,23 +517,36 @@ export const LearningPath: React.FC = () => {
                         className={`flex shrink-0 flex-col items-start rounded-2xl border px-3 py-2 text-left transition ${
                           isActive
                             ? 'border-[#102B1E] bg-[#102B1E] text-white shadow-sm'
-                            : 'border-[#E8E5D8] bg-[#FAF9F5] text-[#102B1E] hover:border-[#B1975C] hover:bg-white'
+                            : uUnlocked
+                              ? 'border-[#D7C8A5] bg-[#FAF9F5] text-[#102B1E] hover:border-[#B1975C] hover:bg-white'
+                              : 'border-[#E8E5D8] bg-[#F4F2EA] text-[#8C9890] hover:border-[#D7C8A5]'
                         }`}
                       >
                         <div className="flex w-full items-center justify-between gap-2">
                           <span
-                            className={`text-[10px] font-extrabold ${
-                              isActive ? 'text-[#F5D996]' : 'text-[#B1975C]'
+                            className={`inline-flex items-center gap-1 text-[10px] font-extrabold ${
+                              isActive
+                                ? 'text-[#F5D996]'
+                                : uUnlocked
+                                  ? 'text-[#B1975C]'
+                                  : 'text-[#8C9890]'
                             }`}
                           >
+                            {!uUnlocked && <Lock size={10} />}
                             U{u.number}
                           </span>
                           <span
                             className={`text-[9px] font-semibold ${
-                              isActive ? 'text-[#D7C8A5]' : 'text-[#375D4B]'
+                              isActive
+                                ? 'text-[#D7C8A5]'
+                                : uUnlocked
+                                  ? 'text-[#375D4B]'
+                                  : 'text-[#9AA69E]'
                             }`}
                           >
-                            {u.lessons.length} {ui === 'th' ? 'บท' : 'L'} · {uDone}/{uTotal}★
+                            {uUnlocked
+                              ? `${u.lessons.length}${ui === 'th' ? 'บท' : 'L'} · ${uDone}/${uTotal}★`
+                              : t(ui, 'skipExamTag')}
                           </span>
                         </div>
                         <div className="mt-0.5 max-w-[130px] truncate text-xs font-bold">
@@ -549,7 +591,67 @@ export const LearningPath: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Winding S-Curve Lesson Medallions (5–6 Lessons per Unit!) */}
+                {/* Locked Unit Skip Exam Gateway OR Winding S-Curve Lesson Medallions */}
+                {!isUnitUnlocked ? (
+                  <div className="luxury-card-ivory animate-card-in rounded-3xl p-6 text-center sm:p-8">
+                    <div className="mx-auto mb-3.5 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#B1975C] bg-white shadow-md">
+                      <Lock size={28} className="text-[#102B1E]" />
+                    </div>
+
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-[#102B1E] px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#F5D996]">
+                      {t(ui, 'skipExamTag')} · UNIT {activeUnit.number}
+                    </div>
+
+                    <h4 className="font-luxury mt-3 text-2xl font-bold text-[#102B1E] sm:text-3xl">
+                      {ui === 'th'
+                        ? `ปลดล็อกยูนิตที่ ${activeUnit.number}: ${activeUnit.categoryTh}`
+                        : `Unit ${activeUnit.number}: ${activeUnit.categoryEn}`}
+                    </h4>
+
+                    <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#375D4B]">
+                      {ui === 'th'
+                        ? `ต้องเรียนจบยูนิตที่ ${activeUnit.number - 1} ก่อนจึงจะเข้าได้ หรือทำแบบทดสอบข้ามยูนิต (ผิดได้ไม่เกิน 3 ครั้ง) เพื่อปลดล็อกทันที!`
+                        : t(ui, 'unitLockedExamTitle')}
+                    </p>
+
+                    <div className="mx-auto mt-4 flex flex-wrap justify-center gap-2 text-xs font-bold text-[#102B1E]">
+                      <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
+                        🛡️ Max 3 {t(ui, 'mistakesLeft')}
+                      </span>
+                      <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
+                        ⚡ +80 XP
+                      </span>
+                      <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
+                        💎 +40
+                      </span>
+                    </div>
+
+                    <div className="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() => launchSkipUnitExam(activeSection.number, activeUnit.number)}
+                        className="emerald-button inline-flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-3 text-xs font-bold sm:w-auto sm:text-sm"
+                      >
+                        <FastForward size={16} />
+                        <span>
+                          {t(ui, 'startUnitSkipExam')} (U{activeUnit.number})
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTileClick(state.soundEnabled);
+                          setSelectedUnitNum(highestUnlockedUnit);
+                        }}
+                        className="porcelain-button w-full rounded-2xl px-5 py-3 text-xs font-bold sm:w-auto"
+                      >
+                        {ui === 'th'
+                          ? `กลับไปเรียน Unit ${highestUnlockedUnit}`
+                          : `Back to Unit ${highestUnlockedUnit}`}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="relative flex flex-col items-center gap-6">
                   <div className="pointer-events-none absolute bottom-10 top-4 w-[2px] bg-gradient-to-b from-[#D7C8A5] via-[#E8E5D8] to-transparent" />
 
@@ -796,6 +898,7 @@ export const LearningPath: React.FC = () => {
                     );
                   })}
                 </div>
+                )}
               </div>
             </>
           )}

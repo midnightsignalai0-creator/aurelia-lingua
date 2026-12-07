@@ -76,7 +76,7 @@ function googleTranslateProxyPlugin(): Plugin {
         const url = new URL(req.url || '', 'http://localhost')
         const sl = (url.searchParams.get('sl') || 'auto').trim()
         const tl = (url.searchParams.get('tl') || 'en').trim()
-        const q = (url.searchParams.get('q') || '').trim().slice(0, 300)
+        const q = (url.searchParams.get('q') || '').trim().slice(0, 1200)
 
         if (!q) {
           res.statusCode = 400

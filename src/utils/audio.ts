@@ -176,8 +176,63 @@ export async function speakNativePhrase(
 }
 
 /**
- * Translates any word or sentence via Google Translate proxy (/api/translate)
- * from source language (ttsCode) into the learner's native language (uiLang).
+ * Curated instant fallback dictionary for common words/phrases in Chinese, Korean & Japanese
+ * so single-word choices like "Room key" or "Card" NEVER stall or fall back to English!
+ */
+const BUILTIN_FALLBACK_TRANSLATIONS: Record<string, Record<string, string>> = {
+  'zh-CN': {
+    hello: '你好', 'thank you': '谢谢', yes: '是', no: '不是', water: '水', coffee: '咖啡',
+    tea: '茶', milk: '牛奶', rice: '米饭', bread: '面包', fruit: '水果', sweet: '甜',
+    'good morning': '早上好', 'good evening': '晚上好', 'excuse me': '不好意思', please: '请',
+    sorry: '对不起', welcome: '欢迎', help: '帮助', 'how are you': '你好吗？', 'how are you?': '你好吗？',
+    'nice to meet you': '很高兴认识你', 'see you soon': '回头见', 'see you tomorrow': '明天见',
+    'room key': '房卡 / 房间钥匙', card: '银行卡 / 卡片', key: '钥匙', hotel: '酒店',
+    breakfast: '早餐', view: '风景', 'check in': '办理入住', price: '价格', bag: '包', gift: '礼物',
+    'how much': '多少钱', 'how much is this?': '这个多少钱？', 'too expensive': '太贵了',
+    left: '左', right: '右', here: '这里', near: '附近', 'go straight': '直走', 'turn right': '右转',
+    train: '火车', ticket: '票', airport: '机场', taxi: '出租车', 'one ticket': '一张票', 'next stop': '下一站',
+    happy: '开心', calm: '平静', excited: '兴奋', tired: '累', 'feel great': '感觉很棒', 'very proud': '非常自豪',
+    'this dish is great': '这道菜很棒', 'very delicious': '非常美味', 'not spicy': '不要辣',
+    music: '音乐', book: '书', movie: '电影', travel: '旅行', work: '工作', study: '学习', idea: '想法', goal: '目标',
+    health: '健康', sleep: '睡觉', doctor: '医生', rest: '休息', house: '房子', room: '房间', table: '桌子', window: '窗户',
+    sun: '太阳', rain: '雨', wind: '风', cold: '冷', today: '今天', tomorrow: '明天', morning: '早上', night: '晚上',
+    one: '一', two: '二', three: '三', four: '四', five: '五', ten: '十', white: '白色', green: '绿色', gold: '金色', black: '黑色',
+    mother: '妈妈', father: '爸爸', sister: '姐妹', brother: '兄弟', friend: '朋友', name: '名字', country: '国家', language: '语言',
+    'hot coffee': '热咖啡', 'cold water': '冷水', 'i like this': '我喜欢这个', 'water, please': '请给我水',
+    'no problem': '没问题', 'with pleasure': '乐意效劳', 'great idea': '好主意', 'keep going': '继续加油',
+    journey: '旅程', flame: '火花', success: '成功', world: '世界', goodbye: '再见',
+    'ready for the next section': '准备好进入下一阶段',
+    'step by step': '一步一步来',
+    'never give up': '永不放弃',
+    'well done': '做得好',
+    'practice every day': '每天练习',
+    'one coffee, please': '请给我一杯咖啡',
+    'the menu, please': '请给我菜单',
+    'the bill, please': '请买单',
+    'this is delicious': '这个很好吃',
+    'pay by card': '刷卡支付',
+    'where is the hotel?': '酒店在哪里？',
+    'i have a reservation': '我有预订',
+    'what do you recommend?': '你推荐什么？',
+  },
+  ko: {
+    hello: '안녕하세요', 'thank you': '감사합니다', yes: '네', no: '아니요', water: '물', coffee: '커피',
+    'room key': '방 열쇠', card: '카드', key: '열쇠', hotel: '호텔', breakfast: '아침 식사', price: '가격',
+    bag: '가방', gift: '선물', 'very proud': '매우 자랑스러워요', 'this dish is great': '이 요리 정말 맛있어요',
+    'good morning': '좋은 아침', 'excuse me': '실례합니다', please: '부탁합니다', goodbye: '안녕히 가세요',
+    train: '기차', ticket: '표', airport: '공항', taxi: '택시', happy: '행복해요', music: '음악', book: '책',
+  },
+  ja: {
+    hello: 'こんにちは', 'thank you': 'ありがとう', yes: 'はい', no: 'いいえ', water: '水', coffee: 'コーヒー',
+    'room key': '部屋の鍵', card: 'カード', key: '鍵', hotel: 'ホテル', breakfast: '朝食', price: '価格',
+    bag: 'バッグ', gift: 'プレゼント', 'very proud': 'とても誇らしい', 'this dish is great': 'この料理は最高です',
+    'good morning': 'おはようございます', 'excuse me': 'すみません', please: 'お願いします', goodbye: 'さようなら',
+  },
+};
+
+/**
+ * Translates a single word or sentence via Google Translate proxy (/api/translate)
+ * with retry + instant builtin fallback for common vocabulary!
  */
 export async function translateViaGoogle(
   text: string,
@@ -187,27 +242,121 @@ export async function translateViaGoogle(
   const clean = text.trim();
   if (!clean) return { translatedText: '', romanization: '' };
 
+  if (sourceLang.toLowerCase() === targetLang.toLowerCase()) {
+    return { translatedText: clean, romanization: '' };
+  }
+
   const key = `${sourceLang}|${targetLang}|${clean}`;
   const cached = clientTranslateCache.get(key);
   if (cached) return cached;
 
+  // Instant reliable check in curated dictionary when translating English seeds to CJK
+  if (sourceLang === 'en') {
+    const builtin = BUILTIN_FALLBACK_TRANSLATIONS[targetLang]?.[clean.toLowerCase()];
+    if (builtin) {
+      const res = { translatedText: builtin, romanization: '' };
+      clientTranslateCache.set(key, res);
+      return res;
+    }
+  }
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const resp = await fetch(
+        `/api/translate?sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(
+          targetLang
+        )}&q=${encodeURIComponent(clean)}`
+      );
+      if (!resp.ok) throw new Error(`Translate HTTP ${resp.status}`);
+      const data = (await resp.json()) as { translatedText?: string; romanization?: string };
+      const translated = (data.translatedText || '').trim();
+      if (translated) {
+        const result = {
+          translatedText: translated,
+          romanization: data.romanization || '',
+        };
+        clientTranslateCache.set(key, result);
+        return result;
+      }
+    } catch {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 180));
+      }
+    }
+  }
+
+  return { translatedText: clean, romanization: '' };
+}
+
+/**
+ * Batch-translates multiple short strings reliably in a single API call separated by ` ||| `
+ * so Vercel/Google Translate NEVER drops individual multiple-choice answers!
+ */
+export async function translateBatchViaGoogle(
+  texts: string[],
+  sourceLang: string,
+  targetLang: string
+): Promise<string[]> {
+  if (texts.length === 0) return [];
+  if (sourceLang.toLowerCase() === targetLang.toLowerCase()) return texts;
+
+  const results = new Array<string>(texts.length);
+  const missingIndices: number[] = [];
+
+  texts.forEach((txt, i) => {
+    const clean = txt.trim();
+    const key = `${sourceLang}|${targetLang}|${clean}`;
+    const cached = clientTranslateCache.get(key);
+    if (cached) {
+      results[i] = cached.translatedText;
+      return;
+    }
+    if (sourceLang === 'en') {
+      const builtin = BUILTIN_FALLBACK_TRANSLATIONS[targetLang]?.[clean.toLowerCase()];
+      if (builtin) {
+        clientTranslateCache.set(key, { translatedText: builtin, romanization: '' });
+        results[i] = builtin;
+        return;
+      }
+    }
+    missingIndices.push(i);
+  });
+
+  if (missingIndices.length === 0) return results;
+
+  // Batch via newline separator (Google Translate preserves newlines faithfully)
+  const joined = missingIndices.map((i) => texts[i].trim()).join('\n');
   try {
     const resp = await fetch(
       `/api/translate?sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(
         targetLang
-      )}&q=${encodeURIComponent(clean)}`
+      )}&q=${encodeURIComponent(joined)}`
     );
-    if (!resp.ok) throw new Error(`Translate HTTP ${resp.status}`);
-    const data = (await resp.json()) as { translatedText?: string; romanization?: string };
-    const result = {
-      translatedText: data.translatedText || clean,
-      romanization: data.romanization || '',
-    };
-    clientTranslateCache.set(key, result);
-    return result;
+    if (resp.ok) {
+      const data = (await resp.json()) as { translatedText?: string };
+      const lines = (data.translatedText || '').split(/\r?\n/).map((s) => s.trim());
+      if (lines.length === missingIndices.length) {
+        missingIndices.forEach((origIdx, k) => {
+          const val = lines[k] || texts[origIdx];
+          results[origIdx] = val;
+          clientTranslateCache.set(
+            `${sourceLang}|${targetLang}|${texts[origIdx].trim()}`,
+            { translatedText: val, romanization: '' }
+          );
+        });
+        return results;
+      }
+    }
   } catch {
-    return { translatedText: clean, romanization: '' };
+    // fall back to sequential safe individual translation
   }
+
+  // Safe sequential fallback for any remaining items
+  for (const origIdx of missingIndices) {
+    const single = await translateViaGoogle(texts[origIdx], sourceLang, targetLang);
+    results[origIdx] = single.translatedText;
+  }
+  return results;
 }
 
 /**

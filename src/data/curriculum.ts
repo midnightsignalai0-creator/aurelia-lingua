@@ -1,4 +1,5 @@
 import type {
+  DialogueQAItem,
   ExerciseItem,
   LessonDefinition,
   PhraseItem,
@@ -9,7 +10,9 @@ import type {
 import { getLanguageByCode } from './worldLanguages';
 import { getTraceCharsForLanguage } from './scriptCharacters';
 import { TEN_SECTIONS_META, TWENTY_UNIT_THEMES } from './sectionBlueprint';
-import { translateViaGoogle } from '../utils/audio';
+import { getDialogueQAForLanguage } from './dialogueQA';
+import { translateBatchViaGoogle, translateViaGoogle } from '../utils/audio';
+import { detectSentenceKind } from '../utils/visualEmoji';
 
 type RawPhrase = [
   target: string,
@@ -1050,8 +1053,8 @@ export function buildSkipExamLesson(
     id: `skip-exam-sec-${targetSectionNumber}`,
     sectionId: `sec-${targetSectionNumber}`,
     order: 0,
-    titleEn: `Skip to Section ${targetSectionNumber} — Placement Exam`,
-    titleTh: `สอบเลื่อนขั้นข้ามสู่เซกชันที่ ${targetSectionNumber}`,
+    titleEn: `Section ${targetSectionNumber} Exam`,
+    titleTh: `สอบข้ามเซกชัน ${targetSectionNumber}`,
     subtitleEn: `Pass this 10-question review from Section ${prevSection.number} (max 3 mistakes)`,
     subtitleTh: `ทำข้อสอบทบทวนจากเซกชัน ${prevSection.number} ให้ผ่าน (ผิดได้ไม่เกิน 3 ครั้ง)`,
     icon: 'crown',
@@ -1060,6 +1063,93 @@ export function buildSkipExamLesson(
     phrases: examPhrases,
     needsTranslation,
     isSectionReview: true,
+  };
+}
+
+/**
+ * Builds an 8–10 question Unit Skip Placement Exam drawn from the previous unit (`targetUnitNumber - 1`)!
+ * Learners must complete each unit sequentially OR pass this exam (max 3 mistakes) to jump ahead.
+ */
+export function buildSkipUnitExamLesson(
+  langCode: string,
+  sectionNumber: number,
+  targetUnitNumber: number,
+  uiLang: UILang
+): LessonDefinition {
+  const sections = getSectionsForLanguage(langCode, uiLang);
+  const sec = sections.find((s) => s.number === sectionNumber) ?? sections[0];
+  const prevUnit =
+    sec.units.find((u) => u.number === Math.max(1, targetUnitNumber - 1)) ?? sec.units[0];
+
+  const examPhrases: PhraseItem[] = [];
+  for (const lesson of prevUnit.lessons) {
+    if (lesson.isScriptLesson) continue;
+    for (const p of lesson.phrases) {
+      if (!examPhrases.some((e) => e.id === p.id || e.meaningEn === p.meaningEn)) {
+        examPhrases.push(p);
+      }
+      if (examPhrases.length >= 10) break;
+    }
+    if (examPhrases.length >= 10) break;
+  }
+
+  // Fallback pull from unit 1 if needed
+  if (examPhrases.length < 6) {
+    for (const p of sec.units[0]?.lessons[0]?.phrases ?? []) {
+      if (!examPhrases.some((e) => e.id === p.id)) examPhrases.push(p);
+      if (examPhrases.length >= 8) break;
+    }
+  }
+
+  const needsTranslation = langCode !== 'en' && langCode !== 'th';
+
+  return {
+    id: `skip-exam-s${sectionNumber}-u${targetUnitNumber}`,
+    sectionId: `sec-${sectionNumber}`,
+    unitId: `s${sectionNumber}-u${targetUnitNumber}`,
+    order: 0,
+    titleEn: `Unit ${targetUnitNumber} Exam`,
+    titleTh: `สอบข้ามสู่ยูนิต ${targetUnitNumber}`,
+    subtitleEn: `Pass this review from Unit ${prevUnit.number} (max 3 mistakes) to unlock Unit ${targetUnitNumber}`,
+    subtitleTh: `ทำข้อสอบจากยูนิต ${prevUnit.number} ให้ผ่าน (ผิดได้ไม่เกิน 3 ครั้ง) เพื่อปลดล็อกยูนิต ${targetUnitNumber}`,
+    icon: 'crown',
+    maxRounds: 1,
+    xpReward: 80,
+    phrases: examPhrases,
+    needsTranslation,
+    isSectionReview: true,
+  };
+}
+
+/**
+ * Hydrates a dynamic universal Q&A Dialogue item into authentic target-language sentences
+ * in a single batched `/api/translate` call so all 47 languages have realistic conversations!
+ */
+export async function hydrateDialogueItem(
+  item: DialogueQAItem,
+  langCode: string
+): Promise<DialogueQAItem> {
+  if (!item.needsTranslation) return item;
+  const lang = getLanguageByCode(langCode);
+  if (lang.code === 'en' || lang.code === 'th') {
+    return { ...item, needsTranslation: false };
+  }
+
+  const sourceTexts = [item.questionEn, ...item.options.map((o) => o.meaningEn)];
+  const translated = await translateBatchViaGoogle(sourceTexts, 'en', lang.ttsCode);
+  const qTarget = translated[0] || item.questionTarget;
+
+  return {
+    ...item,
+    questionTarget: qTarget,
+    questionTokens: tokenizeSmart(qTarget),
+    questionRom: undefined,
+    needsTranslation: false,
+    options: item.options.map((opt, idx) => ({
+      ...opt,
+      target: translated[idx + 1] || opt.target,
+      rom: undefined,
+    })),
   };
 }
 
@@ -1074,23 +1164,47 @@ export async function hydrateLessonPhrases(
   const lang = getLanguageByCode(langCode);
   if (lang.code === 'en' || lang.code === 'th') return lesson;
 
-  const translatedList = await Promise.all(
-    lesson.phrases.map(async (p) => {
-      // Skip re-translating phrases that are already in native script (target !== meaningEn)
-      if (p.target.trim().toLowerCase() !== p.meaningEn.trim().toLowerCase()) {
-        return p;
-      }
-      const res = await translateViaGoogle(p.meaningEn, 'en', lang.ttsCode);
-      const target = res.translatedText || p.target;
-      const tokens = tokenizeSmart(target);
-      return {
+  // Identify only the phrases that still hold English seed text
+  const toTranslateIdx: number[] = [];
+  lesson.phrases.forEach((p, idx) => {
+    if (p.target.trim().toLowerCase() === p.meaningEn.trim().toLowerCase()) {
+      toTranslateIdx.push(idx);
+    }
+  });
+
+  const translatedList = [...lesson.phrases];
+  if (toTranslateIdx.length > 0) {
+    const batchTargets = await translateBatchViaGoogle(
+      toTranslateIdx.map((i) => lesson.phrases[i].meaningEn),
+      'en',
+      lang.ttsCode
+    );
+
+    toTranslateIdx.forEach((origIdx, k) => {
+      const p = lesson.phrases[origIdx];
+      const target = (batchTargets[k] || p.target).trim();
+      translatedList[origIdx] = {
         ...p,
         target,
-        romanization: res.romanization || p.romanization,
-        tokens,
+        tokens: tokenizeSmart(target),
       };
-    })
-  );
+    });
+
+    // For complex non-Latin scripts, also try filling romanization gently for the first 4 items
+    if (lang.complexScript) {
+      await Promise.all(
+        toTranslateIdx.slice(0, 4).map(async (origIdx) => {
+          const p = translatedList[origIdx];
+          if (!p.romanization) {
+            const single = await translateViaGoogle(p.meaningEn, 'en', lang.ttsCode);
+            if (single.romanization) {
+              translatedList[origIdx] = { ...p, romanization: single.romanization };
+            }
+          }
+        })
+      );
+    }
+  }
 
   // Build authentic target-language distractors from sibling phrases in the same lesson!
   const allTokens = translatedList.flatMap((p) => p.tokens).filter((t) => t.length > 0);
@@ -1134,7 +1248,8 @@ export function buildExercisesForLesson(
   lesson: LessonDefinition,
   roundNumber: number,
   uiLang: UILang,
-  modeFilter: 'all' | 'speak' | 'listen' = 'all'
+  modeFilter: 'all' | 'speak' | 'listen' | 'dialogue' = 'all',
+  langCode = 'en'
 ): ExerciseItem[] {
   const fullPhrases = lesson.phrases;
   const meaningOf = (p: PhraseItem) => (uiLang === 'th' ? p.meaningTh : p.meaningEn);
@@ -1150,6 +1265,43 @@ export function buildExercisesForLesson(
     }));
   }
 
+  // Real-life Q&A dialogue bank for this language
+  const dialoguePool = getDialogueQAForLanguage(langCode, uiLang);
+  const hashSeed = lesson.id
+    .split('')
+    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+  const makeDialogueQA = (slotIdx: number, poolOffset: number): ExerciseItem => {
+    const raw = dialoguePool[(hashSeed + roundNumber + poolOffset) % dialoguePool.length];
+    const shuffledOptions = shuffle(raw.options);
+    const correctOpt = shuffledOptions.find((o) => o.isCorrect) ?? shuffledOptions[0];
+    const syntheticPhrase: PhraseItem = {
+      id: `${raw.id}-ans`,
+      target: correctOpt.target,
+      romanization: correctOpt.rom,
+      tokens: raw.questionTokens,
+      distractors: [],
+      meaningEn: correctOpt.meaningEn,
+      meaningTh: correctOpt.meaningTh,
+    };
+    return {
+      id: `${lesson.id}-qa-${roundNumber}-${slotIdx}-${raw.id}`,
+      type: 'dialogue-qa',
+      sentenceKind: 'question',
+      phrase: syntheticPhrase,
+      dialogue: {
+        ...raw,
+        options: shuffledOptions,
+      },
+      roundLevel: roundNumber,
+    };
+  };
+
+  if (modeFilter === 'dialogue') {
+    const count = Math.min(8, Math.max(4, dialoguePool.length));
+    return Array.from({ length: count }, (_, idx) => makeDialogueQA(idx, idx));
+  }
+
   // Progressive Vocabulary Expansion per Round:
   // Round 1 -> first 4 words | Round 2 -> 6 words (+2 new mixed with old!) | Round 3 -> 8 words | Round 4 -> all 10 words!
   const activeCount = getActiveWordCountForRound(roundNumber, fullPhrases.length);
@@ -1158,6 +1310,7 @@ export function buildExercisesForLesson(
   const makeListenTap = (phrase: PhraseItem, idx: number): ExerciseItem => ({
     id: `${lesson.id}-lt-${roundNumber}-${idx}-${phrase.id}`,
     type: 'listen-tap',
+    sentenceKind: detectSentenceKind(phrase),
     phrase,
     wordBank: shuffle([...phrase.tokens, ...phrase.distractors.slice(0, 3)]),
     roundLevel: roundNumber,
@@ -1166,6 +1319,7 @@ export function buildExercisesForLesson(
   const makeSpeakRepeat = (phrase: PhraseItem, idx: number): ExerciseItem => ({
     id: `${lesson.id}-sp-${roundNumber}-${idx}-${phrase.id}`,
     type: 'speak-repeat',
+    sentenceKind: detectSentenceKind(phrase),
     phrase,
     roundLevel: roundNumber,
   });
@@ -1182,6 +1336,7 @@ export function buildExercisesForLesson(
     return {
       id: `${lesson.id}-lc-${roundNumber}-${idx}-${phrase.id}`,
       type: 'listen-choice',
+      sentenceKind: detectSentenceKind(phrase),
       phrase,
       choices: shuffle([
         { id: phrase.id, text: meaningOf(phrase), isCorrect: true },
@@ -1194,6 +1349,7 @@ export function buildExercisesForLesson(
   const makeMatchPairs = (idx: number, subset: PhraseItem[]): ExerciseItem => ({
     id: `${lesson.id}-mp-${roundNumber}-${idx}`,
     type: 'match-pairs',
+    sentenceKind: 'word',
     phrase: subset[0],
     pairs: subset.slice(0, 4).map((p) => ({
       id: p.id,
@@ -1216,69 +1372,68 @@ export function buildExercisesForLesson(
     );
   }
 
-  // Skip Exam / Full 10-question progressive session!
-  // Highlight newly unlocked words (tail of `phrases`) alongside previously learned words (head of `phrases`)
+  // Full 10-question progressive session weaving vocabulary, statements, AND real Q&A dialogues!
   const p = (i: number) => phrases[i % phrases.length];
 
   if (roundNumber === 1) {
-    // 4 words (indices 0, 1, 2, 3) practiced richly across 10 exercises
+    // 4 core words + 2 real-life Q&A conversation exercises!
     return [
       makeListenChoice(p(0), 0),
       makeListenTap(p(0), 1),
-      makeSpeakRepeat(p(0), 2),
-      makeListenChoice(p(1), 3),
-      makeListenTap(p(1), 4),
-      makeSpeakRepeat(p(1), 5),
+      makeDialogueQA(2, 0),
+      makeSpeakRepeat(p(0), 3),
+      makeListenChoice(p(1), 4),
+      makeListenTap(p(1), 5),
       makeListenChoice(p(2), 6),
-      makeListenTap(p(2), 7),
-      makeMatchPairs(8, [p(0), p(1), p(2), p(3)]),
+      makeMatchPairs(7, [p(0), p(1), p(2), p(3)]),
+      makeDialogueQA(8, 1),
       makeSpeakRepeat(p(3), 9),
     ];
   }
 
   if (roundNumber === 2) {
-    // 6 words: introduces indices 4 & 5 (+2 NEW words!) combined with 0..3!
+    // 6 words (+2 NEW!) + 2 real-life Q&A dialogues!
     return [
       makeListenChoice(p(4), 0),
       makeListenTap(p(4), 1),
       makeSpeakRepeat(p(0), 2),
-      makeListenChoice(p(5), 3),
-      makeListenTap(p(5), 4),
-      makeMatchPairs(5, [p(4), p(5), p(1), p(2)]),
-      makeSpeakRepeat(p(4), 6),
-      makeListenTap(p(3), 7),
-      makeSpeakRepeat(p(5), 8),
+      makeDialogueQA(3, 1),
+      makeListenChoice(p(5), 4),
+      makeListenTap(p(5), 5),
+      makeMatchPairs(6, [p(4), p(5), p(1), p(2)]),
+      makeSpeakRepeat(p(4), 7),
+      makeDialogueQA(8, 2),
       makeListenTap(p(1), 9),
     ];
   }
 
   if (roundNumber === 3) {
-    // 8 words: introduces indices 6 & 7 (+2 NEW words!) combined with 0..5!
+    // 8 words (+2 NEW!) + 2 real-life Q&A dialogues!
     return [
       makeListenChoice(p(6), 0),
       makeListenTap(p(6), 1),
-      makeSpeakRepeat(p(4), 2),
+      makeDialogueQA(2, 2),
       makeListenChoice(p(7), 3),
       makeListenTap(p(7), 4),
       makeMatchPairs(5, [p(6), p(7), p(0), p(5)]),
       makeSpeakRepeat(p(6), 6),
       makeListenTap(p(2), 7),
-      makeSpeakRepeat(p(7), 8),
+      makeDialogueQA(8, 3),
       makeListenTap(p(5), 9),
     ];
   }
 
-  // Round 4+: All 8–10 words combined (indices 8 & 9 + full review!)
+  // Round 4+ / Skip Exam: All 8–10 words + 2 real Q&A dialogues!
   return [
     makeListenChoice(p(8), 0),
     makeListenTap(p(8), 1),
-    makeSpeakRepeat(p(6), 2),
+    makeDialogueQA(2, 0),
     makeListenChoice(p(9), 3),
     makeListenTap(p(9), 4),
     makeMatchPairs(5, [p(8), p(9), p(4), p(7)]),
     makeSpeakRepeat(p(8), 6),
     makeListenTap(p(3), 7),
-    makeSpeakRepeat(p(9), 8),
+    makeDialogueQA(8, 2),
     makeListenTap(p(0), 9),
   ];
 }

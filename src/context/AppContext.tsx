@@ -48,6 +48,7 @@ const DEFAULT_STATE: PersistedState = {
   claimedStreakMilestones: {},
   learnedPhraseIds: {},
   unlockedSections: {},
+  unlockedUnits: {},
   streakTargetDays: 30,
   totalXp: 0,
   weeklyXp: 0,
@@ -110,6 +111,10 @@ interface CompleteLessonPayload {
   roundNumber: number;
   accuracy: number;
   baseXp: number;
+  /** Optional unit/section metadata so finishing the review lesson auto-unlocks Unit N+1 */
+  sectionNumber?: number;
+  unitNumber?: number;
+  isUnitFinalLesson?: boolean;
 }
 
 interface CompleteLessonResult {
@@ -147,6 +152,7 @@ interface AppContextValue {
   loseHeart: () => void;
   completeLesson: (payload: CompleteLessonPayload) => CompleteLessonResult;
   unlockSectionViaExam: (languageCode: string, targetSectionNumber: number) => { xpGained: number; gemsGained: number };
+  unlockUnitViaExam: (languageCode: string, sectionNumber: number, targetUnitNumber: number) => { xpGained: number; gemsGained: number };
   markPhraseLearned: (phraseId: string) => void;
   claimChest: (chestKey: string, gemReward: number) => void;
   buyStreakFreeze: () => boolean;
@@ -356,6 +362,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const nextHistory = [...prev.weekFlameHistory];
       nextHistory[todayIdx] = true;
 
+      // Auto-unlock Unit N+1 (and Section S+1 after Unit 20!) when completing a Unit's final review lesson
+      let nextUnlockedUnits = prev.unlockedUnits ?? {};
+      let nextUnlockedSections = prev.unlockedSections ?? {};
+      if (payload.isUnitFinalLesson && payload.sectionNumber && payload.unitNumber) {
+        if (payload.unitNumber < 20) {
+          const uKey = `${payload.languageCode}-s${payload.sectionNumber}`;
+          const currMaxU = nextUnlockedUnits[uKey] ?? 1;
+          if (payload.unitNumber + 1 > currMaxU) {
+            nextUnlockedUnits = { ...nextUnlockedUnits, [uKey]: payload.unitNumber + 1 };
+          }
+        } else if (payload.sectionNumber < 10) {
+          const currMaxS = nextUnlockedSections[payload.languageCode] ?? 1;
+          if (payload.sectionNumber + 1 > currMaxS) {
+            nextUnlockedSections = {
+              ...nextUnlockedSections,
+              [payload.languageCode]: payload.sectionNumber + 1,
+            };
+          }
+        }
+      }
+
       return {
         ...prev,
         progress: {
@@ -365,6 +392,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             [payload.lessonId]: updatedLesson,
           },
         },
+        unlockedUnits: nextUnlockedUnits,
+        unlockedSections: nextUnlockedSections,
         totalXp: prev.totalXp + xpGained,
         weeklyXp: prev.weeklyXp + xpGained,
         dailyXp: prev.dailyXp + xpGained,
@@ -399,6 +428,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         unlockedSections: {
           ...prev.unlockedSections,
           [languageCode]: nextMax,
+        },
+        totalXp: prev.totalXp + xpGained,
+        weeklyXp: prev.weeklyXp + xpGained,
+        dailyXp: prev.dailyXp + xpGained,
+        gems: prev.gems + gemsGained,
+        litToday: true,
+        lastActiveDate: getTodayKey(),
+        currentStreak: nextStreak,
+        longestStreak: Math.max(prev.longestStreak, nextStreak),
+        weekFlameHistory: nextHistory,
+      };
+    });
+    return { xpGained, gemsGained };
+  };
+
+  const unlockUnitViaExam = (
+    languageCode: string,
+    sectionNumber: number,
+    targetUnitNumber: number
+  ) => {
+    const xpGained = 80;
+    const gemsGained = 40;
+    const todayIdx = getTodayWeekdayIndex();
+    const uKey = `${languageCode}-s${sectionNumber}`;
+    setState((prev) => {
+      const prevMap = prev.unlockedUnits ?? {};
+      const currentMax = prevMap[uKey] ?? 1;
+      const nextMax = Math.max(currentMax, targetUnitNumber);
+      const nextHistory = [...prev.weekFlameHistory];
+      nextHistory[todayIdx] = true;
+      const flameIgnited = !prev.litToday;
+      const nextStreak = flameIgnited ? prev.currentStreak + 1 : prev.currentStreak;
+      return {
+        ...prev,
+        unlockedUnits: {
+          ...prevMap,
+          [uKey]: nextMax,
         },
         totalXp: prev.totalXp + xpGained,
         weeklyXp: prev.weeklyXp + xpGained,
@@ -511,6 +577,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loseHeart,
         completeLesson,
         unlockSectionViaExam,
+        unlockUnitViaExam,
         markPhraseLearned,
         claimChest,
         buyStreakFreeze,

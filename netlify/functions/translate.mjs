@@ -3,7 +3,7 @@ export default async (request) => {
     const url = new URL(request.url);
     const sl = (url.searchParams.get('sl') || 'auto').trim();
     const tl = (url.searchParams.get('tl') || 'en').trim();
-    const q = (url.searchParams.get('q') || '').trim().slice(0, 300);
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 1200);
 
     if (!q) {
       return new Response(JSON.stringify({ error: 'Missing q' }), {

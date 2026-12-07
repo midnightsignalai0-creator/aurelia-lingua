@@ -1,11 +1,10 @@
-import React from 'react';
-import { Compass, Globe2, Mic, Store, Trophy } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronDown, Compass, Globe2, Mic, Store, Trophy } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { t } from './data/i18n';
 import {
   getLanguageByCode,
   getNativeLearnerOption,
-  NATIVE_LEARNER_OPTIONS,
 } from './data/worldLanguages';
 import { getLeagueForWeeklyXp } from './data/leagues';
 import type { ActiveTab } from './types';
@@ -16,6 +15,7 @@ import { RankingView } from './components/RankingView';
 import { BoutiqueView } from './components/BoutiqueView';
 import { LessonPlayer } from './components/LessonPlayer';
 import { LanguageSelectorModal } from './components/LanguageSelectorModal';
+import { NativeLanguageModal } from './components/NativeLanguageModal';
 import { StreakModal } from './components/StreakModal';
 import {
   AureliaCrestIcon,
@@ -30,10 +30,10 @@ const MainShell: React.FC = () => {
     state,
     activeTab,
     setActiveTab,
-    setUiLang,
     setLanguageModalOpen,
     setStreakModalOpen,
   } = useApp();
+  const [isNativeModalOpen, setNativeModalOpen] = useState(false);
 
   if (!state.user) {
     return <AuthScreen />;
@@ -50,12 +50,6 @@ const MainShell: React.FC = () => {
     { id: 'ranking', label: t(ui, 'navRanking'), icon: <Trophy size={19} /> },
     { id: 'boutique', label: t(ui, 'navBoutique'), icon: <Store size={19} /> },
   ];
-
-  const cycleNativeLang = () => {
-    const idx = NATIVE_LEARNER_OPTIONS.findIndex((o) => o.code === ui);
-    const next = NATIVE_LEARNER_OPTIONS[(idx + 1) % NATIVE_LEARNER_OPTIONS.length];
-    setUiLang(next.code);
-  };
 
   return (
     <div className="bg-atelier-canvas flex min-h-screen w-full max-w-full flex-col overflow-x-hidden lg:flex-row">
@@ -208,14 +202,17 @@ const MainShell: React.FC = () => {
                 </span>
               </button>
 
-              {/* Native Learner Country Switcher */}
+              {/* Native Learner Country Switcher (Popup Modal) */}
               <button
-                onClick={cycleNativeLang}
+                type="button"
+                onClick={() => setNativeModalOpen(true)}
                 className="flex items-center gap-1 rounded-full border border-[#D7C8A5] bg-white px-2 py-1 text-[11px] font-bold text-[#102B1E] transition hover:border-[#102B1E] sm:gap-1.5 sm:px-2.5 sm:py-1.5"
                 title={t(ui, 'selectNativeUi')}
+                aria-label={t(ui, 'selectNativeUi')}
               >
                 <CountryFlag countryCode={nativeProfile.countryCode} size="xs" />
                 <span className="hidden md:inline">{nativeProfile.labelNative}</span>
+                <ChevronDown size={11} className="text-[#375D4B]" />
               </button>
             </div>
           </div>
@@ -249,6 +246,10 @@ const MainShell: React.FC = () => {
       </nav>
 
       <LanguageSelectorModal />
+      <NativeLanguageModal
+        isOpen={isNativeModalOpen}
+        onClose={() => setNativeModalOpen(false)}
+      />
       <StreakModal />
       <LessonPlayer />
     </div>

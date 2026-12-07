@@ -149,12 +149,40 @@ export type ExerciseType =
   | 'speak-repeat'
   | 'listen-choice'
   | 'match-pairs'
-  | 'trace-script';
+  | 'trace-script'
+  | 'dialogue-qa';
+
+export type SentenceKind = 'word' | 'statement' | 'question';
+
+export interface DialogueQAOption {
+  id: string;
+  target: string;
+  rom?: string;
+  meaningEn: string;
+  meaningTh: string;
+  isCorrect: boolean;
+}
+
+export interface DialogueQAItem {
+  id: string;
+  emoji: string;
+  situationEn: string;
+  situationTh: string;
+  questionTarget: string;
+  questionRom?: string;
+  questionTokens: string[];
+  questionEn: string;
+  questionTh: string;
+  needsTranslation?: boolean;
+  options: DialogueQAOption[];
+}
 
 export interface ExerciseItem {
   id: string;
   type: ExerciseType;
   phrase: PhraseItem;
+  sentenceKind?: SentenceKind;
+  dialogue?: DialogueQAItem;
   traceChar?: TraceCharacterItem;
   wordBank?: string[];
   choices?: { id: string; text: string; isCorrect: boolean }[];
@@ -200,10 +228,12 @@ export interface ActiveLessonSession {
   unitId?: string;
   lesson: LessonDefinition;
   roundNumber: number;
-  modeFilter?: 'all' | 'speak' | 'listen';
-  /** Section Skip Placement Exam — max 3 mistakes allowed, unlocks targetSectionNumber on pass! */
+  modeFilter?: 'all' | 'speak' | 'listen' | 'dialogue';
+  /** Section or Unit Skip Placement Exam — max 3 mistakes allowed! */
   isSkipExam?: boolean;
+  isUnitSkipExam?: boolean;
   targetSectionNumber?: number;
+  targetUnitNumber?: number;
   maxExamMistakes?: number;
 }
 
@@ -227,6 +257,8 @@ export interface PersistedState {
   learnedPhraseIds: Record<string, boolean>;
   /** Highest section number unlocked per language (starts at 1; passing Skip Exam unlocks higher sections!) */
   unlockedSections: Record<string, number>;
+  /** Highest unit number unlocked per `${langCode}-s${sectionNum}` (starts at 1; complete Unit or pass Unit Skip Exam!) */
+  unlockedUnits: Record<string, number>;
   streakTargetDays: number;
   totalXp: number;
   weeklyXp: number;

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Play, Repeat } from 'lucide-react';
+import { MessageCircle, Play } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getSectionsForLanguage } from '../data/curriculum';
 import { t } from '../data/i18n';
@@ -27,7 +27,7 @@ export const PracticeStudio: React.FC = () => {
     return needRep ?? allLessons[0];
   }, [allLessons, langProg]);
 
-  const launchMode = (mode: 'speak' | 'listen' | 'all', lesson = focusLesson) => {
+  const launchMode = (mode: 'speak' | 'listen' | 'dialogue' | 'all', lesson = focusLesson) => {
     const done = langProg[lesson.id]?.completedRounds ?? 0;
     startLessonSession({
       languageCode: activeLang.code,
@@ -112,10 +112,10 @@ export const PracticeStudio: React.FC = () => {
           </div>
 
           <button
-            onClick={() => launchMode('all')}
+            onClick={() => launchMode('dialogue')}
             className="porcelain-button mt-6 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-xs font-bold"
           >
-            <Repeat size={14} className="text-[#375D4B]" />
+            <MessageCircle size={14} className="text-[#375D4B]" />
             <span>{t(ui, 'enterStudio')}</span>
           </button>
         </div>
