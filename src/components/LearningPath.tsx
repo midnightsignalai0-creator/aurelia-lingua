@@ -4,6 +4,7 @@ import {
   Compass,
   FastForward,
   Feather,
+  FileText,
   Gem,
   Gift,
   Globe2,
@@ -11,10 +12,12 @@ import {
   Lock,
   Mic,
   Repeat,
+  Shield,
   ShieldCheck,
   Sparkles,
   Volume2,
   Wine,
+  Zap,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -433,15 +436,18 @@ export const LearningPath: React.FC = () => {
                   : `Take a 10-question exam from Section ${activeSection.number - 1}. Pass with at most 3 mistakes to unlock Section ${activeSection.number} immediately and earn +150 XP & +80 Gems!`}
               </p>
 
-              <div className="mx-auto mt-5 flex max-w-sm justify-center gap-3 text-xs font-bold text-[#102B1E]">
-                <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-2">
-                  📝 10 {ui === 'th' ? 'ข้อสอบ' : 'Questions'}
+              <div className="mx-auto mt-5 flex max-w-sm flex-wrap justify-center gap-2.5 text-xs font-bold text-[#102B1E]">
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#D7C8A5] bg-white px-3 py-2">
+                  <FileText size={13} className="text-[#375D4B]" />
+                  <span>10 {ui === 'th' ? 'ข้อสอบ' : 'Questions'}</span>
                 </span>
-                <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-2">
-                  🛡️ {ui === 'th' ? 'ผิดได้ไม่เกิน 3 ครั้ง' : 'Max 3 Mistakes'}
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#D7C8A5] bg-white px-3 py-2">
+                  <Shield size={13} className="text-[#B1975C]" />
+                  <span>{ui === 'th' ? 'ผิดได้ไม่เกิน 3 ครั้ง' : 'Max 3 Mistakes'}</span>
                 </span>
-                <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-2">
-                  💎 +80
+                <span className="inline-flex items-center gap-1 rounded-xl border border-[#D7C8A5] bg-white px-3 py-2">
+                  <CrystalGemIcon size={13} />
+                  <span>+80</span>
                 </span>
               </div>
 
@@ -615,14 +621,17 @@ export const LearningPath: React.FC = () => {
                     </p>
 
                     <div className="mx-auto mt-4 flex flex-wrap justify-center gap-2 text-xs font-bold text-[#102B1E]">
-                      <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
-                        🛡️ Max 3 {t(ui, 'mistakesLeft')}
+                      <span className="inline-flex items-center gap-1 rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
+                        <Shield size={13} className="text-[#B1975C]" />
+                        <span>Max 3 {t(ui, 'mistakesLeft')}</span>
                       </span>
-                      <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
-                        ⚡ +80 XP
+                      <span className="inline-flex items-center gap-1 rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
+                        <Zap size={13} className="text-[#B1975C]" />
+                        <span>+80 XP</span>
                       </span>
-                      <span className="rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
-                        💎 +40
+                      <span className="inline-flex items-center gap-1 rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5">
+                        <CrystalGemIcon size={13} />
+                        <span>+40</span>
                       </span>
                     </div>
 
@@ -936,10 +945,10 @@ export const LearningPath: React.FC = () => {
 
             <div className="mt-4">
               <div className="mb-1 flex justify-between text-[11px]">
-                <span className="font-semibold text-[#375D4B]">
+                <span className="inline-flex items-center gap-1 font-semibold text-[#375D4B]">
                   {ui === 'th'
-                    ? `เป้าหมายเติมไฟ ${state.streakTargetDays} วัน (+600 💎)`
-                    : `${state.streakTargetDays}-Day Flame Goal (+600 💎)`}
+                    ? `เป้าหมายเติมไฟ ${state.streakTargetDays} วัน (+600 Gems)`
+                    : `${state.streakTargetDays}-Day Flame Goal (+600 Gems)`}
                 </span>
                 <span className="font-bold text-[#B1975C]">
                   {state.currentStreak}/{state.streakTargetDays}d

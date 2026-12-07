@@ -58,8 +58,9 @@ export const BoutiqueView: React.FC = () => {
   return (
     <div className="mx-auto max-w-4xl pb-24">
       {toast && (
-        <div className="fixed right-5 top-20 z-40 rounded-2xl bg-[#102B1E] px-4 py-3 text-xs font-semibold text-[#E8E5D8] shadow-xl">
-          ✨ {toast}
+        <div className="fixed right-5 top-20 z-40 inline-flex items-center gap-1.5 rounded-2xl bg-[#102B1E] px-4 py-3 text-xs font-semibold text-[#E8E5D8] shadow-xl">
+          <Sparkles size={14} className="text-[#D7C8A5]" />
+          <span>{toast}</span>
         </div>
       )}
 
@@ -114,9 +115,11 @@ export const BoutiqueView: React.FC = () => {
             </div>
             <button
               onClick={() => setGoogleOpen(true)}
-              className="emerald-button shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold"
+              className="emerald-button inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
             >
-              {t(ui, 'linkGoogleNow')} (+100 💎)
+              <span>{t(ui, 'linkGoogleNow')} (+100</span>
+              <CrystalGemIcon size={13} />
+              <span>)</span>
             </button>
           </div>
         )}

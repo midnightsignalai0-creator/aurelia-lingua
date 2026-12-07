@@ -154,18 +154,8 @@ export type ExerciseType =
 
 export type SentenceKind = 'word' | 'statement' | 'question';
 
-export interface DialogueQAOption {
-  id: string;
-  target: string;
-  rom?: string;
-  meaningEn: string;
-  meaningTh: string;
-  isCorrect: boolean;
-}
-
 export interface DialogueQAItem {
   id: string;
-  emoji: string;
   situationEn: string;
   situationTh: string;
   questionTarget: string;
@@ -173,8 +163,22 @@ export interface DialogueQAItem {
   questionTokens: string[];
   questionEn: string;
   questionTh: string;
+  /** Full natural recommended reply */
+  replyTarget: string;
+  replyRom?: string;
+  replyMeaningEn: string;
+  replyMeaningTh: string;
+  /** Individual word/chunk tiles for the model reply */
+  replyTokens: string[];
+  /** Extra context-valid alternate words (e.g., tea/water when asked about drinks, fine/good for greeting) */
+  bonusTokens: string[];
+  /** Core semantic keywords — containing any of these without distractors passes as Contextually Correct! */
+  coreKeywords: string[];
+  /** Off-topic distractor word tiles */
+  distractorTokens: string[];
+  /** Shuffled word bank displayed for tile selection */
+  wordBank?: string[];
   needsTranslation?: boolean;
-  options: DialogueQAOption[];
 }
 
 export interface ExerciseItem {

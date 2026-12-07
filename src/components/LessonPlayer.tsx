@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Eye,
   Flame,
@@ -51,7 +53,11 @@ import {
   translateViaGoogle,
 } from '../utils/audio';
 import { getLocalizedReadingGuide } from '../utils/pronunciationGuide';
-import { getEmojiForPhrase, getEmojiForWord } from '../utils/visualEmoji';
+import {
+  gradeDialogueReply,
+  gradeListenTap,
+  gradeSpokenAnswer,
+} from '../utils/contextGrader';
 
 interface BankTile {
   id: string;
@@ -65,12 +71,29 @@ interface WordLookupState {
   romanization: string;
 }
 
-function getSoftWarningText(ui: UILang): string {
-  if (ui === 'th') return 'ยังไม่ถูก — ดูคำที่วงสีทองไว้ แตะแก้แล้วลองใหม่ (ยังไม่เสียหัวใจ)';
-  if (ui === 'zh-CN') return '还差一点 — 请调整金色圈出的词再试一次（不扣爱心）';
+function getSoftWarningText(
+  ui: UILang,
+  reason?: string
+): string {
+  if (reason === 'need-keyword') {
+    if (ui === 'th') return 'ลองเพิ่มคำสำคัญที่ตอบตรงคำถามอีกนิด (ยังไม่เสียหัวใจ)';
+    if (ui === 'zh-CN') return '请再补充一个能回答问题的关键词（不扣爱心）';
+    if (ui === 'ko') return '질문에 맞는 핵심 단어를 하나 더 골라 보세요 (하트 차감 없음)';
+    if (ui === 'ja') return '質問に合うキーワードをもう1つ選んでみましょう（ハート減少なし）';
+    return 'Add a key word that directly answers the question! (No heart lost)';
+  }
+  if (reason === 'negation-mismatch') {
+    if (ui === 'th') return 'ระวังคำปฏิเสธ (เช่น ไม่ / not) — ลองเช็กอีกครั้ง (ยังไม่เสียหัวใจ)';
+    if (ui === 'zh-CN') return '注意否定词（如 不 / 没）— 请再检查一下（不扣爱心）';
+    if (ui === 'ko') return '부정 표현에 주의해서 다시 확인해 보세요 (하트 차감 없음)';
+    if (ui === 'ja') return '否定の言葉に注意して見直してみましょう（ハート減少なし）';
+    return 'Watch out for negation (e.g. not / no) — try adjusting! (No heart lost)';
+  }
+  if (ui === 'th') return 'ยังไม่ตรงบริบท — ดูคำที่วงสีทองไว้ แตะแก้แล้วลองใหม่ (ยังไม่เสียหัวใจ)';
+  if (ui === 'zh-CN') return '语境还差一点 — 请调整金色圈出的词再试一次（不扣爱心）';
   if (ui === 'ko') return '조금만 더 — 표시된 단어를 수정해 다시 시도해 보세요 (하트 차감 없음)';
   if (ui === 'ja') return 'もう少し — 枠の単語を入れ替えて再挑戦！（ハート減少なし）';
-  return 'Not quite yet — adjust the circled word(s) and try again! (No heart lost)';
+  return 'Not quite in context — adjust the circled word(s) and try again! (No heart lost)';
 }
 
 function getExamPassHeadline(
@@ -208,18 +231,21 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
   const [isSpeakingAudio, setIsSpeakingAudio] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [feedbackQuality, setFeedbackQuality] = useState<'exact' | 'context'>('exact');
   const [localizedMeaning, setLocalizedMeaning] = useState('');
   const [translatedChoices, setTranslatedChoices] = useState<Record<string, string>>({});
   const [isTranslatingChoices, setIsTranslatingChoices] = useState(false);
 
-  // Q&A Dialogue state
+  // Word-Tile Q&A Dialogue state (individual selectable words — NOT whole sentences!)
   const [activeDialogue, setActiveDialogue] = useState<DialogueQAItem | null>(null);
   const [dialogueUiMeta, setDialogueUiMeta] = useState<{
     situation: string;
     questionMeaning: string;
-    optionMeanings: Record<string, string>;
+    replyMeaning: string;
   } | null>(null);
-  const [chosenDialogueOptId, setChosenDialogueOptId] = useState<string | null>(null);
+  const [dialogueBankTiles, setDialogueBankTiles] = useState<BankTile[]>([]);
+  const [dialogueSelectedTiles, setDialogueSelectedTiles] = useState<BankTile[]>([]);
+  const [isHydratingDialogue, setIsHydratingDialogue] = useState(false);
 
   // Tap-to-translate word popover
   const [wordLookup, setWordLookup] = useState<WordLookupState | null>(null);
@@ -280,16 +306,6 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
       )
     : null;
 
-  const currentEmoji = currentExercise
-    ? currentExercise.type === 'dialogue-qa'
-      ? currentExercise.dialogue?.emoji || '💬'
-      : getEmojiForPhrase(
-          currentExercise.phrase.meaningEn,
-          currentExercise.phrase.meaningTh,
-          currentExercise.phrase.target
-        )
-    : '✨';
-
   const queueRetry = (ex: ExerciseItem) => {
     setQueue((prev) => [
       ...prev,
@@ -301,7 +317,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     ]);
   };
 
-  const recordCorrect = () => {
+  const recordCorrect = (quality: 'exact' | 'context' = 'exact') => {
     setAttemptsCount((a) => a + 1);
     setCorrectCount((c) => c + 1);
     setComboCount((prev) => {
@@ -309,6 +325,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
       setMaxCombo((m) => Math.max(m, next));
       return next;
     });
+    setFeedbackQuality(quality);
     setFeedback('correct');
     playCorrectChime(state.soundEnabled);
   };
@@ -316,6 +333,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
   const recordWrong = (ex: ExerciseItem) => {
     setAttemptsCount((a) => a + 1);
     setComboCount(0);
+    setFeedbackQuality('exact');
     setFeedback('wrong');
     playWrongChime(state.soundEnabled);
 
@@ -380,13 +398,13 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
   const pairsSignature =
     currentExercise?.pairs?.map((p) => `${p.id}:${p.meaning}`).join('|') ?? '';
 
-  // Setup each exercise & batch-translate meanings cleanly for non-TH/EN learners (zero dropped English choices!)
+  // Setup each exercise & batch-translate meanings cleanly for non-TH/EN learners
   useEffect(() => {
     if (!currentExercise || completionResult || isHydrating) return;
     setFeedback('idle');
+    setFeedbackQuality('exact');
     setShowHint(false);
     setChosenOptionId(null);
-    setChosenDialogueOptId(null);
     setTranscript('');
     setPronScore(null);
     setMicError(null);
@@ -396,6 +414,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     setUsedSoftWarning(false);
     setIsRecording(false);
     setIsTranslatingChoices(false);
+    setIsHydratingDialogue(false);
     setTranslatedChoices({});
     recognizerRef.current?.stop();
 
@@ -424,15 +443,12 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
           setIsTranslatingChoices(false);
         });
       } else {
-        setTranslatedChoices({});
         translateViaGoogle(currentExercise.phrase.meaningEn, 'en', nativeProfile.ttsCode).then(
           (res) => {
             if (!cancelled && res.translatedText) setLocalizedMeaning(res.translatedText);
           }
         );
       }
-    } else {
-      setTranslatedChoices({});
     }
 
     // 2. Listen-Tap setup
@@ -443,7 +459,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
       setSelectedTiles([]);
     }
 
-    // 3. Match-Pairs setup with reliable single-batch translation
+    // 3. Match-Pairs setup with single-batch translation
     if (currentExercise.type === 'match-pairs' && currentExercise.pairs) {
       const pairs = currentExercise.pairs;
       setLeftPairs(pairs.map((p) => ({ id: p.id, text: p.target, rom: p.romanization })));
@@ -473,43 +489,53 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
       }
     }
 
-    // 4. Real-Life Q&A Dialogue setup + target hydration & UI localization
+    // 4. Word-Tile Q&A Dialogue setup + target hydration & UI localization
     if (currentExercise.type === 'dialogue-qa' && currentExercise.dialogue) {
       const rawDlg = currentExercise.dialogue;
       setActiveDialogue(rawDlg);
-      const baseOptMeanings: Record<string, string> = {};
-      rawDlg.options.forEach((o) => {
-        baseOptMeanings[o.id] = ui === 'th' ? o.meaningTh : o.meaningEn;
-      });
+      setDialogueSelectedTiles([]);
+
+      const initialWords =
+        rawDlg.wordBank && rawDlg.wordBank.length > 0
+          ? rawDlg.wordBank
+          : [...rawDlg.replyTokens, ...rawDlg.bonusTokens, ...rawDlg.distractorTokens];
+      setDialogueBankTiles(
+        rawDlg.needsTranslation
+          ? []
+          : initialWords.map((word, idx) => ({ id: `d-${idx}-${word}`, word }))
+      );
+
       setDialogueUiMeta({
         situation: ui === 'th' ? rawDlg.situationTh : rawDlg.situationEn,
         questionMeaning: ui === 'th' ? rawDlg.questionTh : rawDlg.questionEn,
-        optionMeanings: baseOptMeanings,
+        replyMeaning: ui === 'th' ? rawDlg.replyMeaningTh : rawDlg.replyMeaningEn,
       });
 
       const runDialoguePrep = async () => {
         let readyDlg = rawDlg;
         if (rawDlg.needsTranslation) {
+          setIsHydratingDialogue(true);
           readyDlg = await hydrateDialogueItem(rawDlg, lang.code);
-          if (!cancelled) setActiveDialogue(readyDlg);
+          if (!cancelled) {
+            setActiveDialogue(readyDlg);
+            const bank = readyDlg.wordBank ?? [
+              ...readyDlg.replyTokens,
+              ...readyDlg.bonusTokens,
+              ...readyDlg.distractorTokens,
+            ];
+            setDialogueBankTiles(bank.map((word, idx) => ({ id: `d-${idx}-${word}`, word })));
+            setIsHydratingDialogue(false);
+          }
         }
 
         if (ui !== 'th' && ui !== 'en') {
-          const batch = [
-            rawDlg.situationEn,
-            rawDlg.questionEn,
-            ...rawDlg.options.map((o) => o.meaningEn),
-          ];
+          const batch = [rawDlg.situationEn, rawDlg.questionEn, rawDlg.replyMeaningEn];
           const translated = await translateBatchViaGoogle(batch, 'en', nativeProfile.ttsCode);
           if (!cancelled) {
-            const optMap: Record<string, string> = {};
-            rawDlg.options.forEach((o, k) => {
-              optMap[o.id] = translated[k + 2] || o.meaningEn;
-            });
             setDialogueUiMeta({
               situation: translated[0] || rawDlg.situationEn,
               questionMeaning: translated[1] || rawDlg.questionEn,
-              optionMeanings: optMap,
+              replyMeaning: translated[2] || rawDlg.replyMeaningEn,
             });
           }
         }
@@ -521,7 +547,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
 
       const timer = setTimeout(() => {
         runDialoguePrep();
-      }, 200);
+      }, 180);
       return () => {
         cancelled = true;
         clearTimeout(timer);
@@ -529,6 +555,8 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     } else {
       setActiveDialogue(null);
       setDialogueUiMeta(null);
+      setDialogueBankTiles([]);
+      setDialogueSelectedTiles([]);
     }
 
     // Auto-play authentic native voice
@@ -559,6 +587,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     ui,
   ]);
 
+  // Listen-Tap tile handlers
   const handleSelectTile = (tile: BankTile) => {
     if (feedback !== 'idle') return;
     playTileClick(state.soundEnabled);
@@ -576,6 +605,26 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     setSoftWarningMessage(null);
     setSelectedTiles((prev) => prev.filter((tItem) => tItem.id !== tile.id));
     setBankTiles((prev) => [...prev, tile]);
+  };
+
+  // Dialogue Q&A word-tile handlers
+  const handleSelectDialogueTile = (tile: BankTile) => {
+    if (feedback !== 'idle') return;
+    playTileClick(state.soundEnabled);
+    playNativeAudio(tile.word, false);
+    setSoftWarningIndices([]);
+    setSoftWarningMessage(null);
+    setDialogueBankTiles((prev) => prev.filter((tItem) => tItem.id !== tile.id));
+    setDialogueSelectedTiles((prev) => [...prev, tile]);
+  };
+
+  const handleRemoveDialogueTile = (tile: BankTile) => {
+    if (feedback !== 'idle') return;
+    playTileClick(state.soundEnabled);
+    setSoftWarningIndices([]);
+    setSoftWarningMessage(null);
+    setDialogueSelectedTiles((prev) => prev.filter((tItem) => tItem.id !== tile.id));
+    setDialogueBankTiles((prev) => [...prev, tile]);
   };
 
   const handleToggleMic = () => {
@@ -600,8 +649,14 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
           currentExercise.phrase.romanization
         );
         setPronScore(score);
-        if (score >= 52) {
-          recordCorrect();
+        const verdict = gradeSpokenAnswer(
+          finalText,
+          currentExercise.phrase.target,
+          currentExercise.phrase.romanization,
+          score
+        );
+        if (verdict === 'exact' || verdict === 'context') {
+          recordCorrect(verdict);
         } else {
           recordWrong(currentExercise);
         }
@@ -635,7 +690,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     playNativeAudio(currentExercise.phrase.target, false);
     setTranscript(currentExercise.phrase.target);
     setPronScore(96);
-    recordCorrect();
+    recordCorrect('exact');
   };
 
   const handleSelectLeftPair = (id: string, text: string) => {
@@ -653,7 +708,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
       setMatchedIds(nextMatched);
       setSelectedLeft(null);
       if (nextMatched.length === leftPairs.length) {
-        recordCorrect();
+        recordCorrect('exact');
       }
     } else {
       playWrongChime(state.soundEnabled);
@@ -667,40 +722,22 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     if (!currentExercise || feedback !== 'idle') return;
 
     if (currentExercise.type === 'listen-tap') {
-      const expectedTokens = currentExercise.phrase.tokens;
       const userWords = selectedTiles.map((s) => s.word);
-      const userAnswer = userWords.join(' ').trim();
-      const expected = expectedTokens.join(' ').trim();
-      const isRight = userAnswer.toLowerCase() === expected.toLowerCase();
+      const res = gradeListenTap(userWords, currentExercise.phrase.tokens);
 
-      if (isRight) {
+      if (res.status === 'exact' || res.status === 'context') {
         setSoftWarningIndices([]);
         setSoftWarningMessage(null);
-        recordCorrect();
+        recordCorrect(res.status);
         return;
       }
 
-      if (!usedSoftWarning && !isSkipExam) {
-        const wrongIdxs: number[] = [];
-        userWords.forEach((w, idx) => {
-          const exp = expectedTokens[idx];
-          if (!exp || w.toLowerCase() !== exp.toLowerCase()) {
-            wrongIdxs.push(idx);
-          }
-        });
-        const expectedSet = new Set(expectedTokens.map((x) => x.toLowerCase()));
-        const overlapCount = userWords.filter((w) => expectedSet.has(w.toLowerCase())).length;
-        const isMinorSlip =
-          wrongIdxs.length <= 2 ||
-          overlapCount >= Math.max(1, expectedTokens.length - 1);
-
-        if (isMinorSlip) {
-          setUsedSoftWarning(true);
-          setSoftWarningIndices(wrongIdxs.length > 0 ? wrongIdxs : [userWords.length - 1]);
-          setSoftWarningMessage(getSoftWarningText(ui));
-          playTileClick(state.soundEnabled);
-          return;
-        }
+      if (res.status === 'soft-warn' && !usedSoftWarning && !isSkipExam) {
+        setUsedSoftWarning(true);
+        setSoftWarningIndices(res.wrongIndices);
+        setSoftWarningMessage(getSoftWarningText(ui, res.reason));
+        playTileClick(state.soundEnabled);
+        return;
       }
 
       setSoftWarningIndices([]);
@@ -709,17 +746,32 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     } else if (currentExercise.type === 'listen-choice') {
       const chosen = currentExercise.choices?.find((c) => c.id === chosenOptionId);
       if (chosen?.isCorrect) {
-        recordCorrect();
+        recordCorrect('exact');
       } else {
         recordWrong(currentExercise);
       }
     } else if (currentExercise.type === 'dialogue-qa' && activeDialogue) {
-      const chosen = activeDialogue.options.find((o) => o.id === chosenDialogueOptId);
-      if (chosen?.isCorrect) {
-        recordCorrect();
-      } else {
-        recordWrong(currentExercise);
+      const userWords = dialogueSelectedTiles.map((s) => s.word);
+      const res = gradeDialogueReply(userWords, activeDialogue);
+
+      if (res.status === 'exact' || res.status === 'context') {
+        setSoftWarningIndices([]);
+        setSoftWarningMessage(null);
+        recordCorrect(res.status);
+        return;
       }
+
+      if (res.status === 'soft-warn' && !usedSoftWarning && !isSkipExam) {
+        setUsedSoftWarning(true);
+        setSoftWarningIndices(res.wrongIndices);
+        setSoftWarningMessage(getSoftWarningText(ui, res.reason));
+        playTileClick(state.soundEnabled);
+        return;
+      }
+
+      setSoftWarningIndices([]);
+      setSoftWarningMessage(null);
+      recordWrong(currentExercise);
     }
   };
 
@@ -802,13 +854,15 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
   const canCheck =
     (currentExercise?.type === 'listen-tap' && selectedTiles.length > 0) ||
     (currentExercise?.type === 'listen-choice' && chosenOptionId !== null) ||
-    (currentExercise?.type === 'dialogue-qa' && chosenDialogueOptId !== null);
+    (currentExercise?.type === 'dialogue-qa' &&
+      !isHydratingDialogue &&
+      dialogueSelectedTiles.length > 0);
 
   const progressPct = Math.round(
     ((index + (feedback !== 'idle' ? 1 : 0)) / Math.max(1, queue.length)) * 100
   );
 
-  // Clean compact single-line header title (fully localized for Skip Exams too!)
+  // Clean compact single-line header title
   const headerTitle = isUnitSkipExam
     ? `${t(ui, 'skipExamTag')} · U${activeSession.targetUnitNumber}`
     : isSkipExam
@@ -821,9 +875,20 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
 
   const sentenceKindLabel = () => {
     const kind = currentExercise?.sentenceKind;
-    if (kind === 'question') return { text: t(ui, 'dialogueQuestionTag'), cls: 'bg-[#EEF5F1] text-[#102B1E] border-[#375D4B]/30' };
-    if (kind === 'statement') return { text: t(ui, 'statementTag'), cls: 'bg-[#FAF5E8] text-[#102B1E] border-[#D7C8A5]' };
-    return { text: t(ui, 'wordTag'), cls: 'bg-[#FAF9F5] text-[#375D4B] border-[#E8E5D8]' };
+    if (kind === 'question')
+      return {
+        text: t(ui, 'dialogueQuestionTag'),
+        cls: 'bg-[#EEF5F1] text-[#102B1E] border-[#375D4B]/30',
+      };
+    if (kind === 'statement')
+      return {
+        text: t(ui, 'statementTag'),
+        cls: 'bg-[#FAF5E8] text-[#102B1E] border-[#D7C8A5]',
+      };
+    return {
+      text: t(ui, 'wordTag'),
+      cls: 'bg-[#FAF9F5] text-[#375D4B] border-[#E8E5D8]',
+    };
   };
 
   // Compact clickable word tokens row
@@ -876,7 +941,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     );
   };
 
-  // Compact Tap-to-Translate Meaning Bar (with Emoji!)
+  // Compact Tap-to-Translate Meaning Bar (clean luxury icon, ZERO emoji!)
   const renderWordLookupCard = () => {
     if (!wordLookup) return null;
     const lookupReading = getLocalizedReadingGuide(
@@ -885,12 +950,11 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
       ui,
       lang.code
     );
-    const wordEmoji = getEmojiForWord(wordLookup.word, wordLookup.meaning);
     return (
-      <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-[#B1975C] bg-white px-3 py-2 text-left shadow-sm">
+      <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-[#B1975C] bg-white px-3 py-1.5 text-left shadow-sm">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FAF5E8] text-base">
-            {wordEmoji}
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#102B1E] text-[#D7C8A5]">
+            <BookOpen size={13} />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1109,11 +1173,10 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
 
   const remainingShields = Math.max(0, maxExamMistakes - examMistakes);
   const kindPill = sentenceKindLabel();
-  const activeCorrectDialogueOpt = activeDialogue?.options.find((o) => o.isCorrect);
 
   return (
     <div className="bg-atelier-canvas fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none">
-      {/* === ULTRA-SLIM SINGLE-ROW TOP HEADER (Never wraps vertically on mobile!) === */}
+      {/* === ULTRA-SLIM SINGLE-ROW TOP HEADER === */}
       <header className="shrink-0 border-b border-[#E8E5D8] bg-white px-3 py-2 sm:px-5 sm:py-2.5">
         <div className="mx-auto flex max-w-3xl items-center gap-2 sm:gap-3">
           <button
@@ -1159,7 +1222,6 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             </div>
           </div>
 
-          {/* Compact Combo Pill (shrink-0 so it NEVER squishes the title!) */}
           {comboCount >= 2 && (
             <div
               key={comboCount}
@@ -1177,7 +1239,6 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             </div>
           )}
 
-          {/* Skip Exam 3-Mistake Shields OR Normal 10 Hearts */}
           {isSkipExam ? (
             <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#B1975C] bg-[#FFF4D2] px-2 py-1 text-[10px] font-bold text-[#102B1E] sm:px-2.5 sm:text-[11px]">
               <Shield size={12} className="text-[#B1975C]" />
@@ -1215,13 +1276,13 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
           </div>
         )}
 
-        {/* === MODE 1: LISTEN & TAP WORDS === */}
+        {/* === MODE 1: LISTEN & TAP WORDS (Context-Aware Grading!) === */}
         {currentExercise?.type === 'listen-tap' && (
           <div
             key={currentExercise.id}
-            className="luxury-card animate-card-in rounded-3xl p-3.5 sm:p-6"
+            className="luxury-card animate-card-in rounded-3xl p-4 sm:p-6"
           >
-            <div className="mb-2.5 flex items-center justify-between gap-2 sm:mb-3.5">
+            <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
               <div className="flex min-w-0 items-center gap-2">
                 <AcousticWaveIcon size={22} />
                 <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
@@ -1245,26 +1306,21 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
               </div>
             </div>
 
-            {/* Audio Stage + Visual Emoji Medallion */}
-            <div className="mb-3 flex flex-col items-center rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3 sm:mb-4 sm:p-4">
-              <div className="mb-2 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E8E5D8] bg-white text-2xl shadow-xs sm:h-13 sm:w-13 sm:text-3xl">
-                  {currentEmoji}
-                </div>
-                <div className="flex h-7 items-center gap-1">
-                  {[0.3, 0.7, 1, 0.6, 0.9, 0.5, 0.8, 0.4, 0.7].map((h, i) => (
-                    <div
-                      key={i}
-                      className={`w-1.5 rounded-full bg-[#102B1E] transition-all ${
-                        isSpeakingAudio ? 'sound-bar' : 'opacity-25'
-                      }`}
-                      style={{
-                        height: `${Math.round(h * 26)}px`,
-                        animationDelay: `${i * 0.08}s`,
-                      }}
-                    />
-                  ))}
-                </div>
+            {/* Clean Luxury Audio Stage (No Emoji!) */}
+            <div className="mb-3.5 flex flex-col items-center rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3.5 sm:mb-4 sm:p-5">
+              <div className="mb-2.5 flex h-8 items-center gap-1.5">
+                {[0.3, 0.7, 1, 0.6, 0.9, 0.5, 0.8, 0.4, 0.7].map((h, i) => (
+                  <div
+                    key={i}
+                    className={`w-1.5 rounded-full bg-[#102B1E] transition-all ${
+                      isSpeakingAudio ? 'sound-bar' : 'opacity-25'
+                    }`}
+                    style={{
+                      height: `${Math.round(h * 28)}px`,
+                      animationDelay: `${i * 0.08}s`,
+                    }}
+                  />
+                ))}
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1289,7 +1345,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
               </div>
 
               {showHint && (
-                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5 text-[11px] text-[#102B1E]">
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#D7C8A5] bg-white px-3 py-1.5 text-[11px] text-[#102B1E]">
                   <CountryFlag countryCode={nativeProfile.countryCode} size="xs" />
                   <span className="font-semibold">{localizedMeaning}</span>
                   {phraseReadingGuide && (
@@ -1302,9 +1358,9 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             </div>
 
             {/* Answer Tray */}
-            <div className="mb-3 min-h-[58px] rounded-2xl border-2 border-dashed border-[#D7C8A5] bg-[#FAF9F5] p-2.5 sm:mb-4 sm:min-h-[68px] sm:p-3">
+            <div className="mb-3 min-h-[60px] rounded-2xl border-2 border-dashed border-[#D7C8A5] bg-[#FAF9F5] p-2.5 sm:mb-4 sm:min-h-[68px] sm:p-3">
               {selectedTiles.length === 0 ? (
-                <div className="flex h-9 items-center justify-center text-center text-[11px] font-medium text-[#375D4B]/70 sm:text-xs">
+                <div className="flex h-10 items-center justify-center text-center text-[11px] font-medium text-[#375D4B]/70 sm:text-xs">
                   {t(ui, 'tapWordsHint')}
                 </div>
               ) : (
@@ -1336,8 +1392,9 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             </div>
 
             {softWarningMessage && (
-              <div className="mb-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-center text-[11px] font-bold text-amber-900">
-                ⚠️ {softWarningMessage}
+              <div className="mb-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-center text-[11px] font-bold text-amber-900">
+                <AlertTriangle size={13} className="shrink-0 text-amber-600" />
+                <span>{softWarningMessage}</span>
               </div>
             )}
 
@@ -1371,13 +1428,13 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
           </div>
         )}
 
-        {/* === MODE 2: SPEAK AFTER ME === */}
+        {/* === MODE 2: SPEAK AFTER ME (Context-Aware Speech Check!) === */}
         {currentExercise?.type === 'speak-repeat' && (
           <div
             key={currentExercise.id}
-            className="luxury-card animate-card-in rounded-3xl p-3.5 text-center sm:p-6"
+            className="luxury-card animate-card-in rounded-3xl p-4 text-center sm:p-6"
           >
-            <div className="mb-2.5 flex items-center justify-center gap-2">
+            <div className="mb-3 flex items-center justify-center gap-2">
               <GildedMicIcon size={21} />
               <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
                 {t(ui, 'speakRepeatTitle')}
@@ -1387,15 +1444,15 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
               </span>
             </div>
 
-            <div className="mb-3.5 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3.5 sm:mb-4 sm:p-5">
-              <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E8E5D8] bg-white text-2xl shadow-xs sm:h-12 sm:w-12 sm:text-3xl">
-                {currentEmoji}
+            <div className="mb-4 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-4 sm:p-5">
+              <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
+                {t(ui, 'tapWordInfo')}
               </div>
 
               {renderInteractiveTokens(currentExercise.phrase.tokens)}
               {renderReadingGuidePill()}
 
-              <div className="mt-2 flex justify-center">
+              <div className="mt-2.5 flex justify-center">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E5D8] bg-white px-3 py-1 text-xs font-semibold text-[#102B1E]">
                   <CountryFlag countryCode={nativeProfile.countryCode} size="xs" />
                   <span>{localizedMeaning}</span>
@@ -1410,7 +1467,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 </div>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => playNativeAudio(currentExercise.phrase.target, false)}
@@ -1438,7 +1495,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 type="button"
                 disabled={feedback !== 'idle'}
                 onClick={handleToggleMic}
-                className={`relative flex h-16 w-16 items-center justify-center rounded-full border-2 transition-all sm:h-20 sm:w-20 ${
+                className={`relative flex h-17 w-17 items-center justify-center rounded-full border-2 transition-all sm:h-20 sm:w-20 ${
                   isRecording
                     ? 'scale-105 border-rose-400 bg-rose-600 text-white shadow-[0_0_24px_rgba(225,29,72,0.4)]'
                     : 'border-[#B1975C] bg-[#102B1E] text-white shadow-lg hover:scale-105 hover:bg-[#375D4B]'
@@ -1450,7 +1507,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 {isRecording ? <MicOff size={26} /> : <Mic size={26} />}
               </button>
 
-              <div className="mt-1.5 text-xs font-bold text-[#102B1E]">
+              <div className="mt-2 text-xs font-bold text-[#102B1E]">
                 {isRecording ? t(ui, 'listeningNow') : t(ui, 'tapToSpeak')}
               </div>
 
@@ -1461,7 +1518,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                   {pronScore !== null && (
                     <span
                       className={`ml-2 rounded-full px-2 py-0.5 font-bold ${
-                        pronScore >= 52
+                        pronScore >= 45
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-rose-100 text-rose-800'
                       }`}
@@ -1492,13 +1549,13 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
           </div>
         )}
 
-        {/* === MODE 3: LISTEN & CHOOSE MEANING === */}
+        {/* === MODE 3: LISTEN & CHOOSE MEANING (Clean, Zero Emoji!) === */}
         {currentExercise?.type === 'listen-choice' && (
           <div
             key={currentExercise.id}
-            className="luxury-card animate-card-in rounded-3xl p-3.5 sm:p-6"
+            className="luxury-card animate-card-in rounded-3xl p-4 sm:p-6"
           >
-            <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
+            <div className="mb-2.5 flex items-center justify-between gap-2 sm:mb-3.5">
               <div className="flex min-w-0 items-center gap-2">
                 <AcousticWaveIcon size={21} />
                 <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
@@ -1510,20 +1567,15 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
               </span>
             </div>
 
-            <div className="mb-3 flex flex-col items-center rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3 text-center sm:mb-4 sm:p-4">
-              <div className="mb-1.5 flex items-center gap-2">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E8E5D8] bg-white text-2xl shadow-xs sm:h-11 sm:w-11">
-                  {currentEmoji}
-                </span>
-                <span className="hidden text-[11px] font-semibold text-[#B1975C] sm:inline">
-                  {t(ui, 'tapWordInfo')}
-                </span>
+            <div className="mb-3.5 flex flex-col items-center rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3.5 text-center sm:mb-4 sm:p-5">
+              <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
+                {t(ui, 'tapWordInfo')}
               </div>
 
               {renderInteractiveTokens(currentExercise.phrase.tokens)}
               {renderReadingGuidePill()}
 
-              <div className="mt-2.5 flex gap-2">
+              <div className="mt-3 flex gap-2">
                 <button
                   type="button"
                   onClick={() => playNativeAudio(currentExercise.phrase.target, false)}
@@ -1562,7 +1614,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                       playTileClick(state.soundEnabled);
                       setChosenOptionId(choice.id);
                     }}
-                    className={`rounded-2xl border px-3.5 py-2.5 text-left text-sm font-semibold transition sm:p-3.5 ${
+                    className={`rounded-2xl border px-3.5 py-3 text-left text-sm font-semibold transition sm:p-3.5 ${
                       selected
                         ? 'border-[#102B1E] bg-[#102B1E] text-white shadow-md'
                         : 'border-[#E8E5D8] bg-[#FAF9F5] text-[#102B1E] hover:border-[#B1975C] hover:bg-white'
@@ -1580,7 +1632,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
         {currentExercise?.type === 'match-pairs' && (
           <div
             key={currentExercise.id}
-            className="luxury-card animate-card-in rounded-3xl p-3.5 sm:p-6"
+            className="luxury-card animate-card-in rounded-3xl p-4 sm:p-6"
           >
             <div className="mb-3 flex items-center gap-2">
               <Sparkles size={18} className="text-[#B1975C]" />
@@ -1661,12 +1713,12 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             soundEnabled={state.soundEnabled}
             disabled={feedback !== 'idle'}
             onComplete={() => {
-              recordCorrect();
+              recordCorrect('exact');
             }}
           />
         )}
 
-        {/* === MODE 6: REAL-LIFE Q&A DIALOGUE CONVERSATION === */}
+        {/* === MODE 6: REAL-LIFE Q&A DIALOGUE — WORD-TILE BUILDER (Context-Aware Grading!) === */}
         {currentExercise?.type === 'dialogue-qa' && activeDialogue && (
           <div
             key={currentExercise.id}
@@ -1674,7 +1726,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
-                <MessageCircle size={17} className="shrink-0 text-[#B1975C]" />
+                <MessageCircle size={16} className="shrink-0 text-[#B1975C]" />
                 <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
                   {t(ui, 'dialogueQaTitle')}
                 </span>
@@ -1689,15 +1741,15 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
               </button>
             </div>
 
-            {/* Speaker Question Bubble */}
+            {/* Speaker Question Bubble (Clean luxury vector badge, zero emoji!) */}
             <div className="mb-3 rounded-2xl rounded-tl-md border border-[#D7C8A5] bg-[#FAF9F5] p-3 sm:p-4">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#E8E5D8] bg-white text-lg shadow-xs">
-                    {activeDialogue.emoji}
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#102B1E] text-[#D7C8A5]">
+                    <MessageCircle size={13} />
                   </span>
                   <div className="leading-tight">
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#B1975C]">
+                    <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#B1975C]">
                       {t(ui, 'dialogueQuestionTag')}
                     </div>
                     <div className="text-[11px] font-bold text-[#102B1E]">
@@ -1735,73 +1787,115 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 “{dialogueUiMeta?.questionMeaning || activeDialogue.questionEn}”
               </div>
 
+              {showHint && (
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#D7C8A5] bg-white px-2.5 py-1 text-[11px] text-[#102B1E]">
+                  <span className="font-semibold text-[#B1975C]">{t(ui, 'hintBtn')}:</span>
+                  <span className="font-bold">
+                    {dialogueUiMeta?.replyMeaning || activeDialogue.replyMeaningEn}
+                  </span>
+                  {activeDialogue.coreKeywords[0] && (
+                    <span className="rounded-full bg-[#EEF5F1] px-2 py-0.5 text-[10px] font-bold text-[#102B1E]">
+                      {activeDialogue.coreKeywords[0]}
+                    </span>
+                  )}
+                </div>
+              )}
+
               {renderWordLookupCard()}
             </div>
 
-            {/* Reply Choices */}
-            <div className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#375D4B]">
-              {t(ui, 'dialogueAnswerTag')}
+            {/* Word-Tile Reply Answer Tray */}
+            <div className="mb-1 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#375D4B]">
+              <span>{t(ui, 'dialogueAnswerTag')}</span>
+              {dialogueSelectedTiles.length > 0 && feedback === 'idle' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDialogueBankTiles((prev) => [...prev, ...dialogueSelectedTiles]);
+                    setDialogueSelectedTiles([]);
+                    setSoftWarningIndices([]);
+                    setSoftWarningMessage(null);
+                  }}
+                  className="text-[10px] font-bold normal-case text-[#B1975C] hover:text-[#102B1E]"
+                >
+                  {ui === 'th' ? 'ล้างคำตอบ' : ui === 'zh-CN' ? '清空' : 'Clear'}
+                </button>
+              )}
             </div>
 
-            <div className="space-y-2">
-              {activeDialogue.options.map((opt) => {
-                const selected = chosenDialogueOptId === opt.id;
-                const optGuide = getLocalizedReadingGuide(opt.target, opt.rom, ui, lang.code);
-                const optMeaning =
-                  dialogueUiMeta?.optionMeanings[opt.id] ||
-                  (ui === 'th' ? opt.meaningTh : opt.meaningEn);
+            <div className="mb-2.5 min-h-[54px] rounded-2xl rounded-tr-md border-2 border-dashed border-[#D7C8A5] bg-[#FFFEFA] p-2.5 sm:mb-3 sm:min-h-[62px]">
+              {dialogueSelectedTiles.length === 0 ? (
+                <div className="flex h-8 items-center justify-center text-center text-[11px] font-medium text-[#375D4B]/75">
+                  {t(ui, 'dialogueTapWordsHint')}
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {dialogueSelectedTiles.map((tile, tIdx) => {
+                    const isCircled = softWarningIndices.includes(tIdx);
+                    return (
+                      <button
+                        key={tile.id}
+                        type="button"
+                        onClick={() => handleRemoveDialogueTile(tile)}
+                        className={`relative rounded-xl px-3 py-1.5 text-sm font-bold shadow-sm transition ${
+                          isCircled
+                            ? 'animate-gentle-shake border-2 border-amber-500 bg-amber-50 text-amber-950 ring-2 ring-amber-400/40'
+                            : 'animate-tile-pop bg-[#102B1E] text-white hover:bg-[#375D4B]'
+                        }`}
+                      >
+                        {tile.word}
+                        {isCircled && (
+                          <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-white">
+                            !
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={feedback !== 'idle'}
-                    onClick={() => {
-                      playTileClick(state.soundEnabled);
-                      playNativeAudio(opt.target, false);
-                      setChosenDialogueOptId(opt.id);
-                    }}
-                    className={`flex w-full items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition ${
-                      selected
-                        ? 'border-[#102B1E] bg-[#102B1E] text-white shadow-md'
-                        : 'border-[#E8E5D8] bg-[#FAF9F5] text-[#102B1E] hover:border-[#B1975C] hover:bg-white'
-                    }`}
+            {softWarningMessage && (
+              <div className="mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-center text-[11px] font-bold text-amber-900">
+                <AlertTriangle size={13} className="shrink-0 text-amber-600" />
+                <span>{softWarningMessage}</span>
+              </div>
+            )}
+
+            {/* Selectable Individual Word Tiles Bank (with (i) live dictionary lookup!) */}
+            {isHydratingDialogue ? (
+              <div className="flex items-center justify-center gap-2 py-4 text-xs text-[#375D4B]">
+                <Loader2 size={15} className="animate-spin text-[#B1975C]" />
+                <span>{t(ui, 'preparingLesson')}</span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
+                {dialogueBankTiles.map((tile) => (
+                  <div
+                    key={tile.id}
+                    className="inline-flex items-center overflow-hidden rounded-xl border border-[#D7C8A5] bg-white shadow-xs"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-bold leading-snug">{opt.target}</div>
-                      {(showHint || feedback !== 'idle') && (
-                        <div
-                          className={`mt-0.5 text-[11px] ${
-                            selected ? 'text-[#D7C8A5]' : 'text-[#375D4B]'
-                          }`}
-                        >
-                          {optMeaning}
-                          {optGuide ? ` · ${optGuide.reading}` : ''}
-                        </div>
-                      )}
-                      {!showHint && feedback === 'idle' && optGuide && (
-                        <div
-                          className={`mt-0.5 truncate text-[10px] ${
-                            selected ? 'text-[#D7C8A5]' : 'text-[#B1975C]'
-                          }`}
-                        >
-                          {optGuide.reading}
-                        </div>
-                      )}
-                    </div>
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                        selected
-                          ? 'bg-white/15 text-[#F5D996]'
-                          : 'border border-[#E8E5D8] bg-white text-[#375D4B]'
-                      }`}
+                    <button
+                      type="button"
+                      disabled={feedback !== 'idle'}
+                      onClick={() => handleSelectDialogueTile(tile)}
+                      className="px-2.5 py-1.5 text-xs font-bold text-[#102B1E] transition hover:bg-[#FAF9F5] sm:px-3 sm:text-sm"
                     >
-                      <Volume2 size={13} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      {tile.word}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleInspectWord(tile.word)}
+                      title={t(ui, 'tapWordInfo')}
+                      className="border-l border-[#E8E5D8] bg-[#FAF9F5] px-1.5 py-2 text-[#B1975C] hover:bg-[#E8E5D8]"
+                    >
+                      <Info size={11} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -1858,16 +1952,29 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                     }`}
                   >
                     <span>
-                      {feedback === 'correct' ? t(ui, 'correctTitle') : t(ui, 'wrongTitle')}
+                      {feedback === 'correct'
+                        ? feedbackQuality === 'context'
+                          ? t(ui, 'contextCorrectTitle')
+                          : t(ui, 'correctTitle')
+                        : t(ui, 'wrongTitle')}
                     </span>
+                    {feedback === 'correct' && feedbackQuality === 'context' && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#375D4B]/30 bg-white px-2 py-0.5 text-[10px] font-bold text-[#375D4B]">
+                        <Sparkles size={10} className="text-[#B1975C]" />
+                        <span>{ui === 'th' ? 'สื่อความหมายถูกต้อง' : ui === 'zh-CN' ? '意思正确' : 'Meaning Match'}</span>
+                      </span>
+                    )}
                     {feedback === 'correct' && comboCount >= 2 && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-[#B1975C] bg-[#FFF4D2] px-2 py-0.5 text-[10px] font-extrabold text-[#102B1E]">
-                        🔥 {comboCount} {t(ui, 'inARow')}
+                        <Flame size={11} className="fill-amber-500 text-amber-600" />
+                        <span>
+                          {comboCount} {t(ui, 'inARow')}
+                        </span>
                       </span>
                     )}
                   </div>
 
-                  {/* Accurate Exercise-Specific Feedback Line (Fixes unrelated trace-script phrase!) */}
+                  {/* Accurate Exercise-Specific Feedback Line */}
                   <div className="mt-0.5 truncate text-[11px] text-[#375D4B] sm:text-xs">
                     {currentExercise.type === 'trace-script' && currentExercise.traceChar ? (
                       <>
@@ -1882,27 +1989,33 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                           )
                         </span>
                       </>
-                    ) : currentExercise.type === 'dialogue-qa' && activeCorrectDialogueOpt ? (
+                    ) : currentExercise.type === 'dialogue-qa' && activeDialogue ? (
                       <>
-                        {feedback === 'wrong' && (
-                          <span className="mr-1 font-medium">{t(ui, 'correctAnswerLabel')}</span>
-                        )}
+                        <span className="mr-1 font-medium">
+                          {feedback === 'wrong'
+                            ? t(ui, 'correctAnswerLabel')
+                            : feedbackQuality === 'context'
+                              ? t(ui, 'suggestedFullLabel')
+                              : ''}
+                        </span>
                         <span className="font-bold text-[#102B1E]">
-                          {activeCorrectDialogueOpt.target}
+                          {activeDialogue.replyTarget}
                         </span>
                         <span className="ml-1.5">
                           —{' '}
-                          {dialogueUiMeta?.optionMeanings[activeCorrectDialogueOpt.id] ||
+                          {dialogueUiMeta?.replyMeaning ||
                             (ui === 'th'
-                              ? activeCorrectDialogueOpt.meaningTh
-                              : activeCorrectDialogueOpt.meaningEn)}
+                              ? activeDialogue.replyMeaningTh
+                              : activeDialogue.replyMeaningEn)}
                         </span>
                       </>
                     ) : (
                       <>
-                        {feedback === 'wrong' && (
+                        {feedback === 'wrong' ? (
                           <span className="mr-1 font-medium">{t(ui, 'correctAnswerLabel')}</span>
-                        )}
+                        ) : feedbackQuality === 'context' ? (
+                          <span className="mr-1 font-medium">{t(ui, 'suggestedFullLabel')}</span>
+                        ) : null}
                         <span className="font-bold text-[#102B1E]">
                           {currentExercise.phrase.target}
                         </span>

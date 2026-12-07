@@ -1121,35 +1121,102 @@ export function buildSkipUnitExamLesson(
   };
 }
 
+function buildUniqueWordBank(parts: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of parts) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return shuffle(out);
+}
+
 /**
- * Hydrates a dynamic universal Q&A Dialogue item into authentic target-language sentences
- * in a single batched `/api/translate` call so all 47 languages have realistic conversations!
+ * Hydrates a dynamic universal Q&A Dialogue item into authentic target-language word tiles
+ * in a single batched `/api/translate` call so all 47 languages support word-tile replies & context grading!
  */
 export async function hydrateDialogueItem(
   item: DialogueQAItem,
   langCode: string
 ): Promise<DialogueQAItem> {
-  if (!item.needsTranslation) return item;
+  if (!item.needsTranslation) {
+    return {
+      ...item,
+      wordBank:
+        item.wordBank && item.wordBank.length > 0
+          ? item.wordBank
+          : buildUniqueWordBank([
+              ...item.replyTokens,
+              ...item.bonusTokens,
+              ...item.distractorTokens,
+            ]),
+    };
+  }
   const lang = getLanguageByCode(langCode);
   if (lang.code === 'en' || lang.code === 'th') {
-    return { ...item, needsTranslation: false };
+    return {
+      ...item,
+      needsTranslation: false,
+      wordBank: buildUniqueWordBank([
+        ...item.replyTokens,
+        ...item.bonusTokens,
+        ...item.distractorTokens,
+      ]),
+    };
   }
 
-  const sourceTexts = [item.questionEn, ...item.options.map((o) => o.meaningEn)];
+  const rLen = item.replyTokens.length;
+  const bLen = item.bonusTokens.length;
+  const sourceTexts = [
+    item.questionEn,
+    item.replyMeaningEn,
+    ...item.replyTokens,
+    ...item.bonusTokens,
+    ...item.distractorTokens,
+  ];
   const translated = await translateBatchViaGoogle(sourceTexts, 'en', lang.ttsCode);
   const qTarget = translated[0] || item.questionTarget;
+  const replyTarget = translated[1] || item.replyTarget;
+  const replyTokens = translated
+    .slice(2, 2 + rLen)
+    .map((x, i) => (x || item.replyTokens[i]).trim());
+  const bonusTokens = translated
+    .slice(2 + rLen, 2 + rLen + bLen)
+    .map((x, i) => (x || item.bonusTokens[i]).trim());
+  const distractorTokens = translated
+    .slice(2 + rLen + bLen)
+    .map((x, i) => (x || item.distractorTokens[i]).trim());
+
+  // Map translated coreKeywords so semantic context grading stays accurate in the target language
+  const coreSet = new Set<string>(bonusTokens);
+  item.replyTokens.forEach((orig, i) => {
+    const low = orig.toLowerCase().trim();
+    if (item.coreKeywords.some((k) => low.includes(k.toLowerCase()))) {
+      coreSet.add(replyTokens[i]);
+    }
+  });
+  if (coreSet.size === 0) {
+    replyTokens.forEach((t) => coreSet.add(t));
+  }
 
   return {
     ...item,
     questionTarget: qTarget,
     questionTokens: tokenizeSmart(qTarget),
     questionRom: undefined,
+    replyTarget,
+    replyRom: undefined,
+    replyTokens,
+    bonusTokens,
+    coreKeywords: Array.from(coreSet),
+    distractorTokens,
+    wordBank: buildUniqueWordBank([...replyTokens, ...bonusTokens, ...distractorTokens]),
     needsTranslation: false,
-    options: item.options.map((opt, idx) => ({
-      ...opt,
-      target: translated[idx + 1] || opt.target,
-      rom: undefined,
-    })),
   };
 }
 
@@ -1273,16 +1340,19 @@ export function buildExercisesForLesson(
 
   const makeDialogueQA = (slotIdx: number, poolOffset: number): ExerciseItem => {
     const raw = dialoguePool[(hashSeed + roundNumber + poolOffset) % dialoguePool.length];
-    const shuffledOptions = shuffle(raw.options);
-    const correctOpt = shuffledOptions.find((o) => o.isCorrect) ?? shuffledOptions[0];
+    const wordBank = buildUniqueWordBank([
+      ...raw.replyTokens,
+      ...raw.bonusTokens,
+      ...raw.distractorTokens,
+    ]);
     const syntheticPhrase: PhraseItem = {
       id: `${raw.id}-ans`,
-      target: correctOpt.target,
-      romanization: correctOpt.rom,
-      tokens: raw.questionTokens,
-      distractors: [],
-      meaningEn: correctOpt.meaningEn,
-      meaningTh: correctOpt.meaningTh,
+      target: raw.replyTarget,
+      romanization: raw.replyRom,
+      tokens: raw.replyTokens,
+      distractors: raw.distractorTokens,
+      meaningEn: raw.replyMeaningEn,
+      meaningTh: raw.replyMeaningTh,
     };
     return {
       id: `${lesson.id}-qa-${roundNumber}-${slotIdx}-${raw.id}`,
@@ -1291,7 +1361,7 @@ export function buildExercisesForLesson(
       phrase: syntheticPhrase,
       dialogue: {
         ...raw,
-        options: shuffledOptions,
+        wordBank,
       },
       roundLevel: roundNumber,
     };
