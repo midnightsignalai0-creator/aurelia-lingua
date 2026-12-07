@@ -800,14 +800,28 @@ export function getSectionsForLanguage(
       const unitNum = uIdx + 1;
       const unitId = `${secId}-u${unitNum}`;
 
-      const alphaPack = !isIntermediateEnglish ? getAlphabetPackForLanguage(langCode) : null;
-      const isAlphaUnit1 = isSec1 && unitNum === 1 && Boolean(alphaPack);
+      const alphaPack =
+        !isIntermediateEnglish && lang.complexScript
+          ? getAlphabetPackForLanguage(langCode)
+          : null;
 
-      // Section 1 Units 1–4 use curated native pools (zero translation latency!)
-      // Unit 1: Alphabet/Script (Hiragana, Hangul, Hanzi, Phonics...)
-      // Unit 2: Very Easy 1–2 word greetings & basics
-      // Unit 3: Easy-Medium Café & Shopping phrases
-      // Unit 4: Medium Travel & Social phrases
+      // Extra real short words (isWord === true only — NEVER boring isolated single letters!)
+      // to enrich early reading for complex-script languages (e.g. Japanese すし, かさ, えき, あさ, いえ)
+      const shortScriptWords: PhraseItem[] = alphaPack
+        ? entriesToPhraseItems(
+            langCode,
+            'word',
+            [...alphaPack.set1, ...alphaPack.set2, ...alphaPack.set3]
+              .filter((e) => e.isWord)
+              .map((e) => ({
+                ...e,
+                soundEn: e.exampleEn,
+                soundTh: e.exampleTh,
+              }))
+          )
+        : [];
+
+      // Section 1 Units 1–3 use curated native vocabulary pools immediately (zero latency!)
       const useCuratedNative = isSec1 && unitNum <= 3;
       const needsTranslation = !useCuratedNative && langCode !== 'en' && langCode !== 'th';
 
@@ -822,331 +836,211 @@ export function getSectionsForLanguage(
         phrases: PhraseItem[];
         traceChars?: ReturnType<typeof entriesToTraceChars>;
         isScriptLesson?: boolean;
-        isAlphabetLesson?: boolean;
         difficulty: DifficultyLevel;
         isReview?: boolean;
       }
 
-      const lessonSpecs: LessonSpec[] = isAlphaUnit1 && alphaPack
+      const lessonSpecs: LessonSpec[] = useCuratedNative
         ? (() => {
-            const s1Phrases = entriesToPhraseItems(langCode, 's1', alphaPack.set1);
-            const s2Phrases = entriesToPhraseItems(langCode, 's2', alphaPack.set2);
-            const s3Phrases = entriesToPhraseItems(langCode, 's3', alphaPack.set3);
-            const reviewPool = buildProgressivePool(
-              [...s1Phrases.slice(0, 3), ...s2Phrases.slice(0, 3)],
-              [...s3Phrases, ...b1]
-            );
-
-            if (alphaPack.hasTracing) {
-              const t1 = entriesToTraceChars(alphaPack.set1);
-              const t2 = entriesToTraceChars(alphaPack.set2);
+            // Intermediate English B2 (English speaker studying English) stays intermediate!
+            if (isIntermediateEnglish) {
+              const uPrimary = unitNum === 1 ? b1 : unitNum === 2 ? c : tr;
+              const uSecond = unitNum === 1 ? b2 : unitNum === 2 ? sh : so;
+              const uThird = unitNum === 1 ? p3 : unitNum === 2 ? b2 : c;
               return [
                 {
                   key: 'l1',
-                  titleEn: alphaPack.set1TitleEn,
-                  titleTh: alphaPack.set1TitleTh,
-                  subtitleEn: alphaPack.set1SubEn,
-                  subtitleTh: alphaPack.set1SubTh,
+                  titleEn: unitNum === 1 ? 'Natural Idioms I' : `${theme.titleEn}: Core Idioms`,
+                  titleTh: `${theme.titleTh} — สำนวนหลัก`,
+                  subtitleEn: 'Round 1: 4 idioms → expanding +2 each round',
+                  subtitleTh: 'รอบ 1 เรียน 4 สำนวน → เพิ่มทีละ +2 ในรอบถัดไป',
                   icon: 'compass',
-                  xp: 25,
-                  phrases: s1Phrases,
-                  isAlphabetLesson: true,
-                  difficulty: 'starter',
-                },
-                {
-                  key: 'script-1',
-                  titleEn: `Trace 1: ${t1.map((x) => x.char).slice(0, 4).join('・')}`,
-                  titleTh: `ฝึกเขียนชุดที่ 1: ${t1.map((x) => x.char).slice(0, 4).join('・')}`,
-                  subtitleEn: '3 progressive reps: Full guide → Ghost guide → Freehand!',
-                  subtitleTh: 'วาดตามรอยประ 3 รอบ: ชัด → จาง → เขียนเอง (ลบอัตโนมัติถ้าออกนอกเส้น)',
-                  icon: 'quill',
-                  xp: 30,
-                  phrases: s1Phrases,
-                  traceChars: t1,
-                  isScriptLesson: true,
-                  difficulty: 'starter',
+                  xp: 35,
+                  phrases: buildProgressivePool(uPrimary, [...uSecond, ...uThird]),
+                  difficulty: 'hard',
                 },
                 {
                   key: 'l2',
-                  titleEn: alphaPack.set2TitleEn,
-                  titleTh: alphaPack.set2TitleTh,
-                  subtitleEn: alphaPack.set2SubEn,
-                  subtitleTh: alphaPack.set2SubTh,
-                  icon: 'spark',
-                  xp: 30,
-                  phrases: s2Phrases,
-                  isAlphabetLesson: true,
-                  difficulty: 'starter',
-                },
-                {
-                  key: 'script-2',
-                  titleEn: `Trace 2: ${t2.map((x) => x.char).slice(0, 4).join('・')}`,
-                  titleTh: `ฝึกเขียนชุดที่ 2: ${t2.map((x) => x.char).slice(0, 4).join('・')}`,
-                  subtitleEn: 'Write the next character set from guide to memory',
-                  subtitleTh: 'ฝึกเขียนอักษรชุดที่ 2 จากรอยประจนเขียนเองได้',
-                  icon: 'quill',
-                  xp: 35,
-                  phrases: s2Phrases,
-                  traceChars: t2,
-                  isScriptLesson: true,
-                  difficulty: 'starter',
+                  titleEn: `${theme.categoryEn}: Listening Flow`,
+                  titleTh: `${theme.categoryTh} — ฟังและเรียงคำ`,
+                  subtitleEn: 'Combine learned idioms with natural phrasing',
+                  subtitleTh: 'นำสำนวนมาใช้ในประโยคอย่างเป็นธรรมชาติ',
+                  icon: 'wave',
+                  xp: 40,
+                  phrases: buildProgressivePool(uSecond, [...uPrimary, ...uThird]),
+                  difficulty: 'hard',
                 },
                 {
                   key: 'l3',
-                  titleEn: alphaPack.set3TitleEn,
-                  titleTh: alphaPack.set3TitleTh,
-                  subtitleEn: alphaPack.set3SubEn,
-                  subtitleTh: alphaPack.set3SubTh,
-                  icon: 'wave',
-                  xp: 35,
-                  phrases: s3Phrases,
-                  isAlphabetLesson: true,
-                  difficulty: 'starter',
+                  titleEn: `${theme.categoryEn}: Speak & Nuance`,
+                  titleTh: `${theme.categoryTh} — ฝึกพูดสำเนียงแท้`,
+                  subtitleEn: 'Speak aloud with clarity and cadence',
+                  subtitleTh: 'ฝึกออกเสียงอย่างเป็นธรรมชาติ',
+                  icon: 'mic',
+                  xp: 40,
+                  phrases: buildProgressivePool(uThird, [...uPrimary, ...uSecond]),
+                  difficulty: 'hard',
                 },
                 {
                   key: 'l4',
-                  titleEn: `Unit 1 Review — ${alphaPack.unitCategoryEn}`,
-                  titleTh: `ทบทวนรวม ${alphaPack.unitCategoryTh} & คำอ่านแรก`,
-                  subtitleEn: 'Combine all starter characters before moving to words!',
-                  subtitleTh: 'ทบทวนตัวอักษรทั้งหมดที่เรียน เพื่อปลดล็อก Unit 2 (คำทักทายง่ายๆ)',
-                  icon: 'crown',
+                  titleEn: `${theme.categoryEn}: Workplace Dialogue`,
+                  titleTh: `${theme.categoryTh} — บทสนทนาจริง`,
+                  subtitleEn: 'Respond naturally with contextual word tiles',
+                  subtitleTh: 'ฝึกตอบบทสนทนาจริงตามบริบท',
+                  icon: 'spark',
                   xp: 45,
-                  phrases: reviewPool,
-                  isAlphabetLesson: true,
-                  difficulty: 'easy',
+                  phrases: buildProgressivePool([...uPrimary.slice(0, 2), ...uSecond.slice(0, 2)], allNativePool),
+                  difficulty: 'hard',
+                },
+                {
+                  key: 'l5',
+                  titleEn: `Unit ${unitNum} — Mastery Review`,
+                  titleTh: `ทบทวนรวม ยูนิต ${unitNum}`,
+                  subtitleEn: 'Synthesize all idioms to unlock the next unit',
+                  subtitleTh: 'ทบทวนทั้งหมดเพื่อปลดล็อกยูนิตถัดไป',
+                  icon: 'crown',
+                  xp: 55,
+                  phrases: buildProgressivePool([...uPrimary.slice(0, 2), ...uThird.slice(0, 2)], allNativePool),
+                  difficulty: 'hard',
                   isReview: true,
                 },
               ];
             }
 
-            // Gentle Latin-script Unit 1 (Vowels & Special Letters -> 1-word basics -> Polite short words)
-            return [
-              {
-                key: 'l1',
-                titleEn: alphaPack.set1TitleEn,
-                titleTh: alphaPack.set1TitleTh,
-                subtitleEn: alphaPack.set1SubEn,
-                subtitleTh: alphaPack.set1SubTh,
-                icon: 'compass',
-                xp: 25,
-                phrases: s1Phrases,
-                isAlphabetLesson: true,
-                difficulty: 'starter',
-              },
-              {
-                key: 'l2',
-                titleEn: alphaPack.set2TitleEn,
-                titleTh: alphaPack.set2TitleTh,
-                subtitleEn: alphaPack.set2SubEn,
-                subtitleTh: alphaPack.set2SubTh,
-                icon: 'wave',
-                xp: 30,
-                phrases: s2Phrases,
-                isAlphabetLesson: true,
-                difficulty: 'starter',
-              },
-              {
-                key: 'l3',
-                titleEn: alphaPack.set3TitleEn,
-                titleTh: alphaPack.set3TitleTh,
-                subtitleEn: alphaPack.set3SubEn,
-                subtitleTh: alphaPack.set3SubTh,
-                icon: 'mic',
-                xp: 30,
-                phrases: s3Phrases,
-                isAlphabetLesson: true,
-                difficulty: 'starter',
-              },
-              {
-                key: 'l4',
-                titleEn: 'First 4 Everyday Words',
-                titleTh: '4 คำแรกพบ (1 คำง่ายๆ)',
-                subtitleEn: 'Hello, thank you, yes, water — no long sentences yet',
-                subtitleTh: 'สวัสดี ขอบคุณ ใช่ น้ำ — ฝึกทีละคำง่ายๆ ยังไม่มีประโยคยาว',
-                icon: 'spark',
-                xp: 35,
-                phrases: buildProgressivePool(b1, s2Phrases),
-                difficulty: 'easy',
-              },
-              {
-                key: 'l5',
-                titleEn: 'Unit 1 — Starter Sound Review',
-                titleTh: 'ทบทวนเสียงพื้นฐาน & คำแรกพบ',
-                subtitleEn: 'Lock in core sounds & simple words to unlock Unit 2!',
-                subtitleTh: 'ทบทวนเสียงและคำสั้นทั้งหมด เพื่อปลดล็อก Unit 2',
-                icon: 'crown',
-                xp: 45,
-                phrases: buildProgressivePool(b1, [...s2Phrases, ...s3Phrases]),
-                difficulty: 'easy',
-                isReview: true,
-              },
-            ];
-          })()
-        : useCuratedNative
-          ? (() => {
-              // Intermediate English B2 (English native taking English) stays intermediate!
-              if (isIntermediateEnglish) {
-                const uPrimary = unitNum === 1 ? b1 : unitNum === 2 ? c : tr;
-                const uSecond = unitNum === 1 ? b2 : unitNum === 2 ? sh : so;
-                const uThird = unitNum === 1 ? p3 : unitNum === 2 ? b2 : c;
-                return [
-                  {
-                    key: 'l1',
-                    titleEn: unitNum === 1 ? 'Natural Idioms I' : `${theme.titleEn}: Core Idioms`,
-                    titleTh: `${theme.titleTh} — สำนวนหลัก`,
-                    subtitleEn: 'Round 1: 4 idioms → expanding +2 each round',
-                    subtitleTh: 'รอบ 1 เรียน 4 สำนวน → เพิ่มทีละ +2 ในรอบถัดไป',
-                    icon: 'compass',
-                    xp: 35,
-                    phrases: buildProgressivePool(uPrimary, [...uSecond, ...uThird]),
-                    difficulty: 'hard',
-                  },
-                  {
-                    key: 'l2',
-                    titleEn: `${theme.categoryEn}: Listening Flow`,
-                    titleTh: `${theme.categoryTh} — ฟังและเรียงคำ`,
-                    subtitleEn: 'Combine learned idioms with natural phrasing',
-                    subtitleTh: 'นำสำนวนมาใช้ในประโยคอย่างเป็นธรรมชาติ',
-                    icon: 'wave',
-                    xp: 40,
-                    phrases: buildProgressivePool(uSecond, [...uPrimary, ...uThird]),
-                    difficulty: 'hard',
-                  },
-                  {
-                    key: 'l3',
-                    titleEn: `${theme.categoryEn}: Speak & Nuance`,
-                    titleTh: `${theme.categoryTh} — ฝึกพูดสำเนียงแท้`,
-                    subtitleEn: 'Speak aloud with clarity and cadence',
-                    subtitleTh: 'ฝึกออกเสียงอย่างเป็นธรรมชาติ',
-                    icon: 'mic',
-                    xp: 40,
-                    phrases: buildProgressivePool(uThird, [...uPrimary, ...uSecond]),
-                    difficulty: 'hard',
-                  },
-                  {
-                    key: 'l4',
-                    titleEn: `${theme.categoryEn}: Workplace Dialogue`,
-                    titleTh: `${theme.categoryTh} — บทสนทนาจริง`,
-                    subtitleEn: 'Respond naturally with contextual word tiles',
-                    subtitleTh: 'ฝึกตอบบทสนทนาจริงตามบริบท',
-                    icon: 'spark',
-                    xp: 45,
-                    phrases: buildProgressivePool([...uPrimary.slice(0, 2), ...uSecond.slice(0, 2)], allNativePool),
-                    difficulty: 'hard',
-                  },
-                  {
-                    key: 'l5',
-                    titleEn: `Unit ${unitNum} — Mastery Review`,
-                    titleTh: `ทบทวนรวม ยูนิต ${unitNum}`,
-                    subtitleEn: 'Synthesize all idioms to unlock the next unit',
-                    subtitleTh: 'ทบทวนทั้งหมดเพื่อปลดล็อกยูนิตถัดไป',
-                    icon: 'crown',
-                    xp: 55,
-                    phrases: buildProgressivePool([...uPrimary.slice(0, 2), ...uThird.slice(0, 2)], allNativePool),
-                    difficulty: 'hard',
-                    isReview: true,
-                  },
-                ];
-              }
-
-              // Unit 2 (Beginners): First 1–2 word greetings & polite basics! (Includes Hiragana Row 4 for Japanese!)
-              if (unitNum === 2) {
-                const u2List: LessonSpec[] = [];
-                if (alphaPack?.unit2Row && alphaPack.unit2RowTitleEn && alphaPack.unit2RowTitleTh) {
-                  const rowPhrases = entriesToPhraseItems(langCode, 'u2row', alphaPack.unit2Row);
-                  u2List.push({
-                    key: 'l0-alpha',
-                    titleEn: alphaPack.unit2RowTitleEn,
-                    titleTh: alphaPack.unit2RowTitleTh,
-                    subtitleEn: 'One more character row before building polite greetings',
-                    subtitleTh: 'ต่อยอดตัวอักษรอีก 1 แถว พร้อมคำสั้นที่ใช้บ่อย',
-                    icon: 'quill',
-                    xp: 30,
-                    phrases: rowPhrases,
-                    isAlphabetLesson: true,
-                    difficulty: 'starter',
-                  });
-                }
-                u2List.push(
-                  {
-                    key: 'l1',
-                    titleEn: 'First Greetings (1 Word)',
-                    titleTh: 'คำทักทายแรกพบ (1 คำง่ายๆ)',
-                    subtitleEn: 'Hello, thank you, yes, water — gentle single words',
-                    subtitleTh: 'สวัสดี ขอบคุณ ใช่ น้ำเปล่า — เรียนทีละคำสั้นๆ',
-                    icon: 'compass',
-                    xp: 30,
-                    phrases: buildProgressivePool(b1, b2),
-                    difficulty: 'easy',
-                  },
-                  {
-                    key: 'l2',
-                    titleEn: 'Polite Basics (1–2 Words)',
-                    titleTh: 'คำสุภาพสั้นๆ (1–2 คำ)',
-                    subtitleEn: 'Good morning, excuse me, delicious, see you',
-                    subtitleTh: 'อรุณสวัสดิ์ ขอโทษ อร่อย แล้วเจอกัน',
-                    icon: 'wave',
-                    xp: 35,
-                    phrases: buildProgressivePool(b2, [...b1, ...p3]),
-                    difficulty: 'easy',
-                  },
-                  {
-                    key: 'l3',
-                    titleEn: 'Speak Your First Words',
-                    titleTh: 'ฝึกพูดคำพื้นฐานช้าๆ',
-                    subtitleEn: 'Build vocal confidence with native accent audio',
-                    subtitleTh: 'ฝึกออกเสียงคำสั้นๆ ตามเจ้าของภาษา',
-                    icon: 'mic',
-                    xp: 35,
-                    phrases: buildProgressivePool([...b1.slice(0, 2), ...b2.slice(0, 2)], p3),
-                    difficulty: 'easy',
-                  },
-                  {
-                    key: 'l4',
-                    titleEn: 'First Short Phrases (2–3 Words)',
-                    titleTh: 'เริ่มต่อวลีสั้น (2–3 คำ)',
-                    subtitleEn: 'Water please, I like this, nice to meet you + 1 easy Q&A',
-                    subtitleTh: 'ขอน้ำหน่อย ฉันชอบอันนี้ ยินดีที่ได้รู้จัก + เริ่มถาม-ตอบ 1 ข้อ',
-                    icon: 'spark',
-                    xp: 40,
-                    phrases: buildProgressivePool(p3, [...b1, ...b2]),
-                    difficulty: 'medium',
-                  },
-                  {
-                    key: 'l5',
-                    titleEn: 'Unit 2 — Greetings Review',
-                    titleTh: 'ทบทวนรวม ยูนิต 2 (คำทักทาย)',
-                    subtitleEn: 'Review all greetings & short phrases to unlock Unit 3!',
-                    subtitleTh: 'ทบทวนคำทักทายและวลีสั้นทั้งหมด เพื่อปลดล็อก Unit 3',
-                    icon: 'crown',
-                    xp: 50,
-                    phrases: buildProgressivePool([...b1.slice(0, 2), ...p3.slice(0, 2)], [...b2, ...c]),
-                    difficulty: 'medium',
-                    isReview: true,
-                  }
-                );
-                return u2List;
-              }
-
-              // Unit 3 (Beginners stepping up): Café, Food & Shopping (medium — gentle real dialogues!)
-              return [
+            // === UNIT 1: REAL VOCABULARY RIGHT AWAY (with inline script reading hints for hard scripts!) ===
+            if (unitNum === 1) {
+              const unit1VocabExtras = shortScriptWords.length > 0 ? [...b2, ...shortScriptWords, ...p3] : [...b2, ...p3];
+              const list: LessonSpec[] = [
                 {
                   key: 'l1',
-                  titleEn: 'Café & Drinks: Core Phrases',
-                  titleTh: 'สั่งเครื่องดื่มและอาหาร (เริ่มต้น)',
-                  subtitleEn: 'Coffee, menu, delicious, bill — step by step',
-                  subtitleTh: 'กาแฟ เมนู อร่อย เช็คบิล — ค่อยๆ เพิ่มความยาวประโยค',
+                  titleEn: 'First Greetings & Core Words',
+                  titleTh: 'คำทักทายและคำศัพท์หลัก',
+                  subtitleEn: lang.complexScript
+                    ? 'Real words with tap-to-read script hints (4 → 6 → 8 → 10 words)'
+                    : 'Start immediately with useful everyday words (4 → 6 → 8 → 10)',
+                  subtitleTh: lang.complexScript
+                    ? 'เริ่มด้วยคำศัพท์ใช้จริง พร้อมแถบช่วยอ่านตัวอักษรในคำ (4 → 6 → 8 → 10 คำ)'
+                    : 'เริ่มด้วยคำศัพท์ใช้จริงทันที รอบ 1: 4 คำ แล้วเพิ่มทีละ +2 คำ',
+                  icon: 'compass',
+                  xp: 30,
+                  phrases: buildProgressivePool(b1, unit1VocabExtras),
+                  difficulty: 'easy',
+                },
+              ];
+
+              // Optional, NON-BLOCKING dotted tracing practice ONLY for complex scripts (learners can skip!)
+              if (alphaPack?.hasTracing) {
+                const t1 = entriesToTraceChars(alphaPack.set1);
+                list.push({
+                  key: 'script',
+                  titleEn: `Optional: Trace ${alphaPack.unitCategoryEn} (${t1.map((x) => x.char).slice(0, 4).join('・')})`,
+                  titleTh: `เสริม: ฝึกเขียน${alphaPack.unitCategoryTh} (${t1.map((x) => x.char).slice(0, 4).join('・')})`,
+                  subtitleEn: 'Optional writing practice — you can jump straight to Lesson 3!',
+                  subtitleTh: 'บทฝึกเขียนเสริม (ไม่บังคับ — จบบทที่ 1 ข้ามไปบทคำศัพท์ถัดไปได้เลย)',
+                  icon: 'quill',
+                  xp: 30,
+                  phrases: b1,
+                  traceChars: t1,
+                  isScriptLesson: true,
+                  difficulty: 'starter',
+                });
+              }
+
+              list.push(
+                {
+                  key: 'l2',
+                  titleEn: shortScriptWords.length >= 4
+                    ? 'Everyday Words & Polite Basics'
+                    : 'Polite Expressions (1–2 Words)',
+                  titleTh: shortScriptWords.length >= 4
+                    ? 'คำศัพท์รอบตัว & มารยาทพื้นฐาน'
+                    : 'คำสุภาพและคำใช้บ่อย',
+                  subtitleEn: 'Morning, excuse me, delicious + natural everyday words',
+                  subtitleTh: 'อรุณสวัสดิ์ ขอโทษ อร่อย ผสมกับคำศัพท์สั้นๆ ที่ใช้ได้จริง',
+                  icon: 'wave',
+                  xp: 35,
+                  phrases: buildProgressivePool(
+                    b2,
+                    shortScriptWords.length >= 4 ? [...shortScriptWords.slice(0, 4), ...b1, ...p3] : [...b1, ...p3]
+                  ),
+                  difficulty: 'easy',
+                },
+                {
+                  key: 'l3',
+                  titleEn: 'Short Phrases & First Q&A',
+                  titleTh: 'วลีสั้นใช้จริง & เริ่มถาม-ตอบ',
+                  subtitleEn: 'How are you, water please, I like this + 1 Q&A reply',
+                  subtitleTh: 'สบายดีไหม ขอน้ำหน่อย ฉันชอบอันนี้ + ฝึกตอบคำถามตามบริบท 1 ข้อ',
+                  icon: 'mic',
+                  xp: 40,
+                  phrases: buildProgressivePool(p3, [...b1, ...b2]),
+                  difficulty: 'medium',
+                },
+                {
+                  key: 'l4',
+                  titleEn: 'Everyday Conversation Practice',
+                  titleTh: 'ฝึกฟัง พูด & โต้ตอบพื้นฐาน',
+                  subtitleEn: 'Mix learned words in realistic word-tile dialogues',
+                  subtitleTh: 'นำคำศัพท์ทั้งหมดมาฝึกฟัง พูด และเลือกคำตอบตามบริบท',
+                  icon: 'spark',
+                  xp: 45,
+                  phrases: buildProgressivePool([...b1.slice(0, 2), ...b2.slice(0, 2)], [...p3, ...shortScriptWords]),
+                  difficulty: 'medium',
+                },
+                {
+                  key: 'l5',
+                  titleEn: 'Unit 1 — Mastery Review',
+                  titleTh: 'ทบทวนรวม ยูนิต 1',
+                  subtitleEn: 'Complete to unlock Unit 2 (Café & Shopping)!',
+                  subtitleTh: 'ทบทวนคำศัพท์และบทสนทนายูนิต 1 เพื่อปลดล็อก Unit 2',
+                  icon: 'crown',
+                  xp: 50,
+                  phrases: buildProgressivePool([...b1.slice(0, 2), ...p3.slice(0, 2)], [...b2, ...c]),
+                  difficulty: 'hard',
+                  isReview: true,
+                }
+              );
+              return list;
+            }
+
+            // === UNIT 2: CAFÉ, FOOD & SHOPPING (easy -> medium -> hard) ===
+            if (unitNum === 2) {
+              const u2: LessonSpec[] = [
+                {
+                  key: 'l1',
+                  titleEn: 'Café & Drinks Vocabulary',
+                  titleTh: 'สั่งอาหารและเครื่องดื่ม',
+                  subtitleEn: 'Coffee, menu, delicious, bill — 4 → 10 words across rounds',
+                  subtitleTh: 'กาแฟ เมนู อร่อย เช็คบิล — ค่อยๆ เพิ่มคำศัพท์ทีละรอบ',
                   icon: 'compass',
                   xp: 35,
                   phrases: buildProgressivePool(c, [...b2, ...p3]),
                   difficulty: 'easy',
                 },
+              ];
+              if (alphaPack?.hasTracing) {
+                const t2 = entriesToTraceChars(alphaPack.set2);
+                u2.push({
+                  key: 'script-2',
+                  titleEn: `Optional: Trace Set 2 (${t2.map((x) => x.char).slice(0, 4).join('・')})`,
+                  titleTh: `เสริม: ฝึกเขียนชุดที่ 2 (${t2.map((x) => x.char).slice(0, 4).join('・')})`,
+                  subtitleEn: 'Optional script writing practice — non-blocking',
+                  subtitleTh: 'บทฝึกเขียนเสริม (ไม่บังคับ — ข้ามไปบทต่อไปได้เลย)',
+                  icon: 'quill',
+                  xp: 35,
+                  phrases: c,
+                  traceChars: t2,
+                  isScriptLesson: true,
+                  difficulty: 'starter',
+                });
+              }
+              u2.push(
                 {
                   key: 'l2',
-                  titleEn: 'Shopping & Prices',
-                  titleTh: 'ซื้อของและถามราคา',
-                  subtitleEn: 'How much, pay by card, I will take this',
-                  subtitleTh: 'ราคาเท่าไหร่ จ่ายบัตร ขอรับชิ้นนี้',
+                  titleEn: 'Shopping & Paying by Card',
+                  titleTh: 'ซื้อของ ถามราคา & จ่ายบัตร',
+                  subtitleEn: 'How much is this, pay by card, I will take this',
+                  subtitleTh: 'ราคาเท่าไหร่ จ่ายด้วยบัตร ขอรับชิ้นนี้',
                   icon: 'wave',
                   xp: 35,
                   phrases: buildProgressivePool(sh, [...c, ...p3]),
@@ -1154,10 +1048,10 @@ export function getSectionsForLanguage(
                 },
                 {
                   key: 'l3',
-                  titleEn: 'Speak at the Café',
+                  titleEn: 'Speak & Order Naturally',
                   titleTh: 'ฝึกพูดสั่งอาหารสำเนียงแท้',
-                  subtitleEn: 'Practice ordering politely with native pronunciation',
-                  subtitleTh: 'ฝึกพูดออกเสียงประโยคสั่งอาหารและซื้อของ',
+                  subtitleEn: 'Speak aloud with authentic native audio & reading tips',
+                  subtitleTh: 'ฝึกออกเสียงประโยคสั่งอาหารและซื้อของให้คล่อง',
                   icon: 'mic',
                   xp: 40,
                   phrases: buildProgressivePool([...c.slice(0, 2), ...sh.slice(0, 2)], [...b1, ...b2]),
@@ -1165,98 +1059,160 @@ export function getSectionsForLanguage(
                 },
                 {
                   key: 'l4',
-                  titleEn: 'Travel & Hotel Basics',
-                  titleTh: 'การเดินทางและโรงแรมเบื้องต้น',
-                  subtitleEn: 'Hotel location, booking, turn right + real Q&A',
-                  subtitleTh: 'ถามทางโรงแรม การจอง เลี้ยวขวา + ฝึกถาม-ตอบจริง',
+                  titleEn: 'Café & Boutique Q&A',
+                  titleTh: 'บทสนทนาจริงในร้านค้า',
+                  subtitleEn: 'Answer realistic staff questions using word tiles',
+                  subtitleTh: 'ฝึกตอบคำถามพนักงานร้านกาแฟและร้านค้าตามบริบท',
                   icon: 'spark',
                   xp: 45,
-                  phrases: buildProgressivePool(tr, [...c, ...sh]),
-                  difficulty: 'medium',
+                  phrases: buildProgressivePool([...sh.slice(0, 2), ...c.slice(0, 2)], allNativePool),
+                  difficulty: 'hard',
                 },
                 {
                   key: 'l5',
-                  titleEn: 'Unit 3 — Everyday Mastery',
-                  titleTh: 'ทบทวนรวม ยูนิต 3 (ใช้จริงในชีวิตประจำวัน)',
-                  subtitleEn: 'Weave café, shopping & Q&A replies together',
-                  subtitleTh: 'ทบทวนรวมทุกวลีพร้อมตอบคำถามตามบริบท',
+                  titleEn: 'Unit 2 — Mastery Review',
+                  titleTh: 'ทบทวนรวม ยูนิต 2',
+                  subtitleEn: 'Complete to unlock Unit 3 (Travel & Social)!',
+                  subtitleTh: 'ทบทวนคำศัพท์และบทสนทนาทั้งหมดเพื่อปลดล็อก Unit 3',
                   icon: 'crown',
                   xp: 55,
-                  phrases: buildProgressivePool([...c.slice(0, 2), ...tr.slice(0, 2)], [...sh, ...so]),
+                  phrases: buildProgressivePool([...c.slice(0, 2), ...sh.slice(2, 4)], allNativePool),
                   difficulty: 'hard',
                   isReview: true,
-                },
-              ];
-            })()
-          : [
+                }
+              );
+              return u2;
+            }
+
+            // === UNIT 3: TRAVEL, HOTEL & SOCIAL (medium -> hard) ===
+            return [
               {
                 key: 'l1',
-                titleEn: `${theme.titleEn}: First 4 Words`,
-                titleTh: `${theme.titleTh} — 4 คำเริ่มต้น`,
-                subtitleEn: 'Round 1 starts with 4 words, expanding +2 each round',
-                subtitleTh: 'เริ่มจาก 4 คำง่ายๆ แล้วเพิ่มทีละ 2 คำในรอบถัดไป',
+                titleEn: 'Hotel & Directions',
+                titleTh: 'โรงแรมและถามเส้นทาง',
+                subtitleEn: 'Where is the hotel, reservation, turn right',
+                subtitleTh: 'โรงแรมอยู่ที่ไหน การจอง เลี้ยวขวา',
                 icon: 'compass',
-                xp: 30 + secMeta.number * 2,
-                phrases: makeSeedPhrases(secMeta.number, unitNum, 0, theme.seeds),
-                difficulty: isSec1 && unitNum <= 6 ? 'easy' : 'medium',
+                xp: 40,
+                phrases: buildProgressivePool(tr, [...c, ...sh]),
+                difficulty: 'medium',
               },
               {
                 key: 'l2',
-                titleEn: `${theme.categoryEn}: Building Pairs`,
-                titleTh: `${theme.categoryTh} — ขยายคำศัพท์`,
-                subtitleEn: 'Combine new words with prior vocabulary seamlessly',
-                subtitleTh: 'ผสมผสานคำใหม่ร่วมกับคำที่เรียนแล้วอย่างลื่นไหล',
-                icon: 'spark',
-                xp: 35 + secMeta.number * 2,
-                phrases: makeSeedPhrases(secMeta.number, unitNum, 2, theme.seeds),
-                difficulty: isSec1 && unitNum <= 6 ? 'easy' : 'medium',
+                titleEn: 'Social & Recommendations',
+                titleTh: 'พูดคุยและขอคำแนะนำ',
+                subtitleEn: 'What do you recommend, see you tomorrow, I agree',
+                subtitleTh: 'แนะนำอะไรดี เจอกันพรุ่งนี้ ฉันเห็นด้วย',
+                icon: 'wave',
+                xp: 40,
+                phrases: buildProgressivePool(so, [...tr, ...p3]),
+                difficulty: 'medium',
               },
               {
                 key: 'l3',
-                titleEn: `${theme.categoryEn}: Listen & Tap`,
-                titleTh: `${theme.categoryTh} — ฝึกฟังและกดคำ`,
-                subtitleEn: 'Train your ear with normal & ultra-slow native audio',
-                subtitleTh: 'ฝึกแยกเสียงเจ้าของภาษาทั้งความเร็วปกติและช้าพิเศษ',
-                icon: 'wave',
-                xp: 35 + secMeta.number * 2,
-                phrases: makeSeedPhrases(secMeta.number, unitNum, 4, theme.seeds),
+                titleEn: 'Speak While Traveling',
+                titleTh: 'ฝึกพูดสถานการณ์ท่องเที่ยว',
+                subtitleEn: 'Sound natural at hotels, stations, and restaurants',
+                subtitleTh: 'ฝึกพูดออกเสียงประโยคท่องเที่ยวให้มั่นใจ',
+                icon: 'mic',
+                xp: 45,
+                phrases: buildProgressivePool([...tr.slice(0, 2), ...so.slice(0, 2)], allNativePool),
                 difficulty: 'medium',
               },
               {
                 key: 'l4',
-                titleEn: `${theme.categoryEn}: Speak Atelier`,
-                titleTh: `${theme.categoryTh} — ฝึกพูดโต้ตอบ`,
-                subtitleEn: 'Build vocal confidence with native pronunciation checks',
-                subtitleTh: 'ฝึกพูดออกเสียงจริงพร้อมคะแนนความแม่นยำ',
-                icon: 'mic',
-                xp: 40 + secMeta.number * 2,
-                phrases: makeSeedPhrases(secMeta.number, unitNum, 6, theme.seeds),
-                difficulty: 'medium',
-              },
-              {
-                key: 'l5',
-                titleEn: `${theme.categoryEn}: Real Scenarios`,
-                titleTh: `${theme.categoryTh} — ประยุกต์ใช้จริง`,
-                subtitleEn: 'Apply full sentences in realistic daily contexts',
-                subtitleTh: 'นำคำศัพท์ทั้งหมดมาใช้ในประโยคสถานการณ์จริง',
-                icon: 'gem',
-                xp: 45 + secMeta.number * 2,
-                phrases: makeSeedPhrases(secMeta.number, unitNum, 8, theme.seeds),
+                titleEn: 'Real Travel Dialogues',
+                titleTh: 'บทสนทนาท่องเที่ยวใช้จริง',
+                subtitleEn: 'Build contextual Q&A replies from word tiles',
+                subtitleTh: 'ฝึกโต้ตอบคำถามเช็กอินและถามทางตามบริบท',
+                icon: 'spark',
+                xp: 45,
+                phrases: buildProgressivePool([...so.slice(0, 2), ...c.slice(0, 2)], allNativePool),
                 difficulty: 'hard',
               },
               {
-                key: 'l6',
-                titleEn: `Unit ${unitNum} — Crown Review`,
-                titleTh: `ทบทวนพิชิตยูนิต ${unitNum}`,
-                subtitleEn: 'Synthesize every word from this unit to earn the Crown',
-                subtitleTh: 'ทบทวนคำศัพท์ครบทั้งยูนิตเพื่อคว้ามงกุฎทองคำ',
+                key: 'l5',
+                titleEn: 'Unit 3 — Mastery Review',
+                titleTh: 'ทบทวนรวม ยูนิต 3',
+                subtitleEn: 'Synthesize travel & social phrases to unlock Unit 4',
+                subtitleTh: 'ทบทวนรวมทุกประโยคเพื่อปลดล็อก Unit 4',
                 icon: 'crown',
-                xp: 55 + secMeta.number * 2,
-                phrases: makeSeedPhrases(secMeta.number, unitNum, 1, theme.seeds),
+                xp: 55,
+                phrases: buildProgressivePool([...tr.slice(0, 2), ...so.slice(2, 4)], allNativePool),
                 difficulty: 'hard',
                 isReview: true,
               },
             ];
+          })()
+        : [
+            {
+              key: 'l1',
+              titleEn: `${theme.titleEn}: First 4 Words`,
+              titleTh: `${theme.titleTh} — 4 คำเริ่มต้น`,
+              subtitleEn: 'Round 1 starts with 4 words, expanding +2 each round',
+              subtitleTh: 'เริ่มจาก 4 คำง่ายๆ แล้วเพิ่มทีละ 2 คำในรอบถัดไป',
+              icon: 'compass',
+              xp: 30 + secMeta.number * 2,
+              phrases: makeSeedPhrases(secMeta.number, unitNum, 0, theme.seeds),
+              difficulty: isSec1 && unitNum <= 5 ? 'easy' : 'medium',
+            },
+            {
+              key: 'l2',
+              titleEn: `${theme.categoryEn}: Building Pairs`,
+              titleTh: `${theme.categoryTh} — ขยายคำศัพท์`,
+              subtitleEn: 'Combine new words with prior vocabulary seamlessly',
+              subtitleTh: 'ผสมผสานคำใหม่ร่วมกับคำที่เรียนแล้วอย่างลื่นไหล',
+              icon: 'spark',
+              xp: 35 + secMeta.number * 2,
+              phrases: makeSeedPhrases(secMeta.number, unitNum, 2, theme.seeds),
+              difficulty: isSec1 && unitNum <= 5 ? 'easy' : 'medium',
+            },
+            {
+              key: 'l3',
+              titleEn: `${theme.categoryEn}: Listen & Tap`,
+              titleTh: `${theme.categoryTh} — ฝึกฟังและกดคำ`,
+              subtitleEn: 'Train your ear with normal & ultra-slow native audio',
+              subtitleTh: 'ฝึกแยกเสียงเจ้าของภาษาทั้งความเร็วปกติและช้าพิเศษ',
+              icon: 'wave',
+              xp: 35 + secMeta.number * 2,
+              phrases: makeSeedPhrases(secMeta.number, unitNum, 4, theme.seeds),
+              difficulty: 'medium',
+            },
+            {
+              key: 'l4',
+              titleEn: `${theme.categoryEn}: Speak Atelier`,
+              titleTh: `${theme.categoryTh} — ฝึกพูดโต้ตอบ`,
+              subtitleEn: 'Build vocal confidence with native pronunciation checks',
+              subtitleTh: 'ฝึกพูดออกเสียงจริงพร้อมคะแนนความแม่นยำ',
+              icon: 'mic',
+              xp: 40 + secMeta.number * 2,
+              phrases: makeSeedPhrases(secMeta.number, unitNum, 6, theme.seeds),
+              difficulty: 'medium',
+            },
+            {
+              key: 'l5',
+              titleEn: `${theme.categoryEn}: Real Scenarios`,
+              titleTh: `${theme.categoryTh} — ประยุกต์ใช้จริง`,
+              subtitleEn: 'Apply full sentences in realistic daily contexts',
+              subtitleTh: 'นำคำศัพท์ทั้งหมดมาใช้ในประโยคสถานการณ์จริง',
+              icon: 'gem',
+              xp: 45 + secMeta.number * 2,
+              phrases: makeSeedPhrases(secMeta.number, unitNum, 8, theme.seeds),
+              difficulty: 'hard',
+            },
+            {
+              key: 'l6',
+              titleEn: `Unit ${unitNum} — Crown Review`,
+              titleTh: `ทบทวนพิชิตยูนิต ${unitNum}`,
+              subtitleEn: 'Synthesize every word from this unit to earn the Crown',
+              subtitleTh: 'ทบทวนคำศัพท์ครบทั้งยูนิตเพื่อคว้ามงกุฎทองคำ',
+              icon: 'crown',
+              xp: 55 + secMeta.number * 2,
+              phrases: makeSeedPhrases(secMeta.number, unitNum, 1, theme.seeds),
+              difficulty: 'hard',
+              isReview: true,
+            },
+          ];
 
       const lessons: LessonDefinition[] = lessonSpecs.map((spec, idx) => ({
         id: `${unitId}-${spec.key}`,
@@ -1273,30 +1229,29 @@ export function getSectionsForLanguage(
         phrases: spec.phrases,
         traceChars: spec.traceChars,
         isScriptLesson: spec.isScriptLesson,
-        isAlphabetLesson: spec.isAlphabetLesson,
         difficulty: spec.difficulty,
         needsTranslation,
         isSectionReview: spec.isReview,
       }));
 
-      // Additional Kanji / Advanced script tracing refresh inside Unit 5 for complex scripts
+      // Additional optional script tracing inside Unit 5 for complex scripts
       if (traceChars && traceChars.length > 0 && isSec1 && unitNum === 5) {
         lessons.splice(1, 0, {
           id: `${unitId}-script`,
           sectionId: secId,
           unitId,
           order: 2,
-          titleEn: `${lang.script} — Trace Practice`,
-          titleTh: `ฝึกเขียนอักษร${lang.nameTh.replace('ภาษา', '')} เพิ่มเติม`,
-          subtitleEn: '3 progressive reps: Full guide → Ghost guide → Freehand memory!',
-          subtitleTh: 'ฝึกเขียน 3 รอบ: รอยประชัด → รอยประจาง → เขียนเองไม่มีรอยประ!',
+          titleEn: `Optional: Trace ${lang.script}`,
+          titleTh: `เสริม: ฝึกเขียนอักษร${lang.nameTh.replace('ภาษา', '')}`,
+          subtitleEn: 'Optional 3-rep tracing: Guide → Ghost → Freehand',
+          subtitleTh: 'บทฝึกเขียนเสริม 3 รอบ (ไม่บังคับ)',
           icon: 'quill',
           maxRounds: 4,
           xpReward: 40,
           phrases: b1,
           traceChars,
           isScriptLesson: true,
-          difficulty: 'medium',
+          difficulty: 'starter',
         });
         lessons.forEach((l, i) => {
           l.order = i + 1;
@@ -1304,59 +1259,67 @@ export function getSectionsForLanguage(
       }
 
       const unitCategoryEn =
-        isAlphaUnit1 && alphaPack
-          ? alphaPack.unitCategoryEn
+        isSec1 && !isIntermediateEnglish && unitNum === 1
+          ? 'Greetings'
           : isSec1 && !isIntermediateEnglish && unitNum === 2
-            ? 'Greetings'
+            ? 'Café & Shop'
             : isSec1 && !isIntermediateEnglish && unitNum === 3
-              ? 'Café & Shop'
+              ? 'Travel'
               : theme.categoryEn;
 
       const unitCategoryTh =
-        isAlphaUnit1 && alphaPack
-          ? alphaPack.unitCategoryTh
+        isSec1 && !isIntermediateEnglish && unitNum === 1
+          ? 'คำทักทายแรกพบ'
           : isSec1 && !isIntermediateEnglish && unitNum === 2
-            ? 'คำทักทายง่ายๆ'
+            ? 'คาเฟ่ & ซื้อของ'
             : isSec1 && !isIntermediateEnglish && unitNum === 3
-              ? 'คาเฟ่ & ซื้อของ'
+              ? 'เดินทาง & สนทนา'
               : theme.categoryTh;
 
       const unitTitleEn =
         isIntermediateEnglish && isSec1 && unitNum === 1
           ? 'Intermediate Idioms & Clarity'
-          : isAlphaUnit1 && alphaPack
-            ? alphaPack.unitTitleEn
+          : isSec1 && !isIntermediateEnglish && unitNum === 1
+            ? lang.complexScript
+              ? `First Vocabulary & ${lang.script} Reading`
+              : 'First Greetings & Core Vocabulary'
             : isSec1 && !isIntermediateEnglish && unitNum === 2
-              ? 'First Greetings & Simple Words'
+              ? 'Café, Food & Shopping'
               : isSec1 && !isIntermediateEnglish && unitNum === 3
-                ? 'Café, Food & Everyday Phrases'
+                ? 'Travel, Hotel & Social Talk'
                 : theme.titleEn;
 
       const unitTitleTh =
-        isAlphaUnit1 && alphaPack
-          ? alphaPack.unitTitleTh
+        isSec1 && !isIntermediateEnglish && unitNum === 1
+          ? lang.complexScript
+            ? 'คำศัพท์แรกพบ (พร้อมช่วยอ่านอักษรในคำ)'
+            : 'คำทักทายและคำศัพท์แรกพบ'
           : isSec1 && !isIntermediateEnglish && unitNum === 2
-            ? 'คำทักทายแรกพบ & คำง่าย 1–2 คำ'
+            ? 'คาเฟ่ อาหาร & ซื้อของ'
             : isSec1 && !isIntermediateEnglish && unitNum === 3
-              ? 'คาเฟ่ ซื้อของ & วลีสั้นใช้จริง'
+              ? 'การเดินทาง โรงแรม & สนทนา'
               : theme.titleTh;
 
       const unitDescEn =
-        isAlphaUnit1 && alphaPack
-          ? alphaPack.unitDescEn
+        isSec1 && !isIntermediateEnglish && unitNum === 1
+          ? lang.complexScript
+            ? 'Learn useful everyday words right away with tap-to-read character guides'
+            : 'Learn real everyday words immediately, progressing smoothly into Q&A'
           : isSec1 && !isIntermediateEnglish && unitNum === 2
-            ? 'Gentle 1–2 word greetings & polite expressions before full sentences'
+            ? 'Order coffee, read menus, ask prices & pay by card'
             : isSec1 && !isIntermediateEnglish && unitNum === 3
-              ? 'Step up smoothly to short everyday phrases & your first Q&A replies'
+              ? 'Check in at hotels, ask directions & chat naturally'
               : theme.descriptionEn;
 
       const unitDescTh =
-        isAlphaUnit1 && alphaPack
-          ? alphaPack.unitDescTh
+        isSec1 && !isIntermediateEnglish && unitNum === 1
+          ? lang.complexScript
+            ? 'เริ่มเรียนคำศัพท์ที่ใช้ได้จริงทันที พร้อมแถบอ่านตัวอักษรทีละตัวในคำ (ไม่น่าเบื่อ)'
+            : 'เริ่มเรียนคำศัพท์ที่ใช้ได้จริงทันที แล้วค่อยๆ เพิ่มเป็นวลีและบทสนทนา'
           : isSec1 && !isIntermediateEnglish && unitNum === 2
-            ? 'ค่อยๆ เริ่มจากคำสั้น 1–2 คำและวลีสุภาพก่อนเข้าสู่บทสนทนา'
+            ? 'สั่งกาแฟ อาหาร ถามราคา จ่ายด้วยบัตร และฝึกโต้ตอบในร้าน'
             : isSec1 && !isIntermediateEnglish && unitNum === 3
-              ? 'ขยับระดับสู่วลีสั้นในร้านกาแฟ ซื้อของ และเริ่มฝึกถาม-ตอบจริง'
+              ? 'เช็กอินโรงแรม ถามทาง และพูดคุยขอคำแนะนำอย่างเป็นธรรมชาติ'
               : theme.descriptionTh;
 
       return {
@@ -1408,13 +1371,12 @@ export function buildSkipExamLesson(
   const prevSection =
     sections.find((s) => s.number === Math.max(1, targetSectionNumber - 1)) ?? sections[0];
 
-  // Sample 10 varied phrases across vocabulary units (skip Unit 1 pure letters for Section Skip Exam!)
+  // Sample 10 varied phrases across previous section units (skip optional tracing lessons)
   const examPhrases: PhraseItem[] = [];
-  const sampleUnits = [1, 2, 4, 5, 6, 11, 13, 14, 15, 19];
+  const sampleUnits = [0, 1, 2, 5, 6, 11, 13, 14, 15, 19];
   for (const uIdx of sampleUnits) {
     const unit = prevSection.units[uIdx % prevSection.units.length];
-    const vocabLesson =
-      unit?.lessons.find((l) => !l.isScriptLesson && !l.isAlphabetLesson) ?? unit?.lessons[0];
+    const vocabLesson = unit?.lessons.find((l) => !l.isScriptLesson) ?? unit?.lessons[0];
     const p = vocabLesson?.phrases[uIdx % (vocabLesson?.phrases.length || 1)];
     if (p && !examPhrases.some((e) => e.id === p.id)) {
       examPhrases.push(p);
@@ -1484,8 +1446,7 @@ export function buildSkipUnitExamLesson(
     }
   }
 
-  const isAlphaSkip = sectionNumber === 1 && targetUnitNumber === 2 && !(langCode === 'en' && uiLang === 'en');
-  const needsTranslation = !isAlphaSkip && langCode !== 'en' && langCode !== 'th';
+  const needsTranslation = langCode !== 'en' && langCode !== 'th';
 
   return {
     id: `skip-exam-s${sectionNumber}-u${targetUnitNumber}`,
@@ -1500,8 +1461,7 @@ export function buildSkipUnitExamLesson(
     maxRounds: 1,
     xpReward: 80,
     phrases: examPhrases,
-    isAlphabetLesson: isAlphaSkip,
-    difficulty: isAlphaSkip ? 'starter' : targetUnitNumber <= 3 ? 'easy' : 'hard',
+    difficulty: targetUnitNumber <= 2 ? 'medium' : 'hard',
     needsTranslation,
     isSectionReview: true,
   };
@@ -1872,8 +1832,8 @@ export function buildExercisesForLesson(
     ];
   }
 
-  // === LEVEL 2: VERY EASY (FIRST 1–2 WORD GREETINGS & BASICS) ===
-  // Gentle 8 exercises: single-word / 2-word listen-choice, listen-tap, speak & match. NO Q&A yet!
+  // === LEVEL 2: EASY VOCAB (REAL 1–2 WORD VOCABULARY + 1 GENTLE Q&A AT THE END!) ===
+  // Fun & practical 9 exercises: listen-choice, listen-tap, speak, match-pairs — real words from Q1!
   if (diff === 'easy') {
     const startIdx = roundNumber === 1 ? 0 : roundNumber === 2 ? 4 : roundNumber === 3 ? 6 : 8;
     const a = p(startIdx);
@@ -1882,13 +1842,14 @@ export function buildExercisesForLesson(
     const d = p(startIdx + 3);
     return [
       makeListenChoice(a, 0),
-      makeSpeakRepeat(a, 1),
-      makeListenTap(a, 2),
+      makeListenTap(a, 1),
+      makeSpeakRepeat(a, 2),
       makeListenChoice(b, 3),
       makeListenTap(b, 4),
       makeListenChoice(c, 5),
       makeMatchPairs(6, [a, b, c, d]),
-      makeSpeakRepeat(d, 7),
+      makeSpeakRepeat(c, 7),
+      makeListenChoice(d, 8),
     ];
   }
 

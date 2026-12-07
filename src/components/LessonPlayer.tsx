@@ -53,6 +53,7 @@ import {
   translateViaGoogle,
 } from '../utils/audio';
 import { getLocalizedReadingGuide } from '../utils/pronunciationGuide';
+import { getScriptBreakdown } from '../utils/scriptBreakdown';
 import {
   gradeDialogueReply,
   gradeListenTap,
@@ -230,6 +231,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
   // Per-exercise states
   const [isSpeakingAudio, setIsSpeakingAudio] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [showScriptChips, setShowScriptChips] = useState(true);
   const [feedback, setFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [feedbackQuality, setFeedbackQuality] = useState<'exact' | 'context'>('exact');
   const [localizedMeaning, setLocalizedMeaning] = useState('');
@@ -946,6 +948,33 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
     );
   };
 
+  // Inline tappable per-character reading chips ONLY for hard-to-read non-Latin scripts!
+  // Teaches how to read Hiragana/Hangul/Hanzi/Cyrillic/Arabic naturally INSIDE real vocabulary words.
+  const renderScriptBreakdownStrip = (text: string, allowGloss: boolean) => {
+    if (!lang.complexScript || !showScriptChips) return null;
+    const chips = getScriptBreakdown(text, lang.code, ui, 7);
+    if (chips.length === 0) return null;
+    return (
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+        {chips.map((c, idx) => (
+          <button
+            key={`${c.char}-${idx}`}
+            type="button"
+            onClick={() => playNativeAudio(c.char, true)}
+            className="inline-flex flex-col items-center rounded-lg border border-[#E8E5D8] bg-white px-2 py-0.5 leading-tight transition hover:border-[#B1975C] hover:bg-[#FFFDF7]"
+            title={`${c.char} (${c.reading})`}
+          >
+            <span className="text-xs font-bold text-[#102B1E]">{c.char}</span>
+            <span className="text-[9px] font-semibold text-[#B1975C]">{c.reading}</span>
+            {allowGloss && c.gloss && (
+              <span className="text-[8px] text-[#375D4B]">{c.gloss}</span>
+            )}
+          </button>
+        ))}
+      </div>
+    );
+  };
+
   // Compact Tap-to-Translate Meaning Bar (clean luxury icon, ZERO emoji!)
   const renderWordLookupCard = () => {
     if (!wordLookup) return null;
@@ -1449,7 +1478,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
               </span>
             </div>
 
-            <div className="mb-4 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-4 sm:p-5">
+            <div className="mb-3 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3 sm:mb-4 sm:p-5">
               {currentExercise.sentenceKind === 'letter' ? (
                 <button
                   type="button"
@@ -1460,13 +1489,14 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 </button>
               ) : (
                 <>
-                  <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
+                  <div className="mb-1.5 hidden text-[11px] font-semibold text-[#B1975C] sm:block">
                     {t(ui, 'tapWordInfo')}
                   </div>
                   {renderInteractiveTokens(currentExercise.phrase.tokens)}
                 </>
               )}
               {renderReadingGuidePill()}
+              {renderScriptBreakdownStrip(currentExercise.phrase.target, true)}
 
               <div className="mt-2.5 flex justify-center">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E5D8] bg-white px-3 py-1 text-xs font-semibold text-[#102B1E]">
@@ -1591,6 +1621,20 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
+                {lang.complexScript && currentExercise.sentenceKind !== 'letter' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowScriptChips((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                      showScriptChips
+                        ? 'border-[#B1975C] bg-[#FAF5E8] text-[#102B1E]'
+                        : 'border-[#E8E5D8] bg-white text-[#375D4B]'
+                    }`}
+                  >
+                    <BookOpen size={10} className="text-[#B1975C]" />
+                    <span>{t(ui, 'scriptReadToggle')}</span>
+                  </button>
+                )}
                 {currentExercise.sentenceKind === 'letter' && (
                   <button
                     type="button"
@@ -1627,11 +1671,12 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 </>
               ) : (
                 <>
-                  <div className="mb-2 text-[11px] font-semibold text-[#B1975C]">
+                  <div className="mb-1.5 hidden text-[11px] font-semibold text-[#B1975C] sm:block">
                     {t(ui, 'tapWordInfo')}
                   </div>
                   {renderInteractiveTokens(currentExercise.phrase.tokens)}
                   {renderReadingGuidePill()}
+                  {renderScriptBreakdownStrip(currentExercise.phrase.target, feedback !== 'idle')}
                 </>
               )}
 
