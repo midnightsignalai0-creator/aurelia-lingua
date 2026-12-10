@@ -875,27 +875,39 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
           ? activeSession.lesson.titleTh
           : activeSession.lesson.titleEn;
 
-  const sentenceKindLabel = () => {
-    const kind = currentExercise?.sentenceKind;
-    if (kind === 'letter')
-      return {
-        text: t(ui, 'letterTag'),
-        cls: 'bg-[#EEF5F1] text-[#102B1E] border-[#375D4B]/30',
-      };
-    if (kind === 'question')
-      return {
-        text: t(ui, 'dialogueQuestionTag'),
-        cls: 'bg-[#EEF5F1] text-[#102B1E] border-[#375D4B]/30',
-      };
-    if (kind === 'statement')
-      return {
-        text: t(ui, 'statementTag'),
-        cls: 'bg-[#FAF5E8] text-[#102B1E] border-[#D7C8A5]',
-      };
-    return {
-      text: t(ui, 'wordTag'),
-      cls: 'bg-[#FAF9F5] text-[#375D4B] border-[#E8E5D8]',
-    };
+  // Compact 4-bar visual Phase Pill inside the exercise card header (zero extra vertical rows!)
+  const renderPhasePill = () => {
+    const p =
+      currentExercise?.phase ??
+      (currentExercise?.type === 'listen-choice'
+        ? 1
+        : currentExercise?.type === 'match-pairs'
+          ? 2
+          : currentExercise?.type === 'listen-tap'
+            ? 3
+            : 4);
+    const labelKey =
+      p === 1 ? 'phase1Tag' : p === 2 ? 'phase2Tag' : p === 3 ? 'phase3Tag' : 'phase4Tag';
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#D7C8A5] bg-[#FFFDF7] px-2 py-0.5 text-[10px] font-bold text-[#102B1E]">
+        <span className="inline-flex items-end gap-[2px]" aria-hidden="true">
+          {[1, 2, 3, 4].map((step) => (
+            <span
+              key={step}
+              className={`w-[3px] rounded-xs transition-colors ${
+                step <= p
+                  ? p === 4
+                    ? 'bg-[#B1975C]'
+                    : 'bg-[#102B1E]'
+                  : 'bg-[#E8E5D8]'
+              }`}
+              style={{ height: `${5 + step * 2}px` }}
+            />
+          ))}
+        </span>
+        <span className="whitespace-nowrap">{t(ui, labelKey)}</span>
+      </span>
+    );
   };
 
   // Compact clickable word tokens row
@@ -1206,7 +1218,6 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
   }
 
   const remainingShields = Math.max(0, maxExamMistakes - examMistakes);
-  const kindPill = sentenceKindLabel();
 
   return (
     <div className="bg-atelier-canvas fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none">
@@ -1324,11 +1335,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <span
-                  className={`hidden rounded-full border px-2 py-0.5 text-[10px] font-bold sm:inline ${kindPill.cls}`}
-                >
-                  {kindPill.text}
-                </span>
+                {renderPhasePill()}
                 <button
                   type="button"
                   onClick={() => setShowHint((h) => !h)}
@@ -1468,14 +1475,12 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             key={currentExercise.id}
             className="luxury-card animate-card-in rounded-3xl p-4 text-center sm:p-6"
           >
-            <div className="mb-3 flex items-center justify-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
               <GildedMicIcon size={21} />
               <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
                 {t(ui, 'speakRepeatTitle')}
               </span>
-              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${kindPill.cls}`}>
-                {kindPill.text}
-              </span>
+              {renderPhasePill()}
             </div>
 
             <div className="mb-3 rounded-2xl border border-[#E8E5D8] bg-[#FAF9F5] p-3 sm:mb-4 sm:p-5">
@@ -1645,9 +1650,7 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                     <span>{t(ui, 'hintBtn')}</span>
                   </button>
                 )}
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${kindPill.cls}`}>
-                  {kindPill.text}
-                </span>
+                {renderPhasePill()}
               </div>
             </div>
 
@@ -1739,11 +1742,14 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
             key={currentExercise.id}
             className="luxury-card animate-card-in rounded-3xl p-4 sm:p-6"
           >
-            <div className="mb-3 flex items-center gap-2">
-              <Sparkles size={18} className="text-[#B1975C]" />
-              <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
-                {t(ui, 'matchPairsTitle')}
-              </span>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Sparkles size={18} className="shrink-0 text-[#B1975C]" />
+                <span className="truncate text-[11px] font-bold uppercase tracking-wider text-[#102B1E] sm:text-xs">
+                  {t(ui, 'matchPairsTitle')}
+                </span>
+              </div>
+              {renderPhasePill()}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -1836,14 +1842,17 @@ const LessonPlayerInner: React.FC<{ activeSession: ActiveLessonSession }> = ({
                   {t(ui, 'dialogueQaTitle')}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowHint((h) => !h)}
-                className="porcelain-button inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
-              >
-                <Eye size={11} className="text-[#375D4B]" />
-                <span>{t(ui, 'hintBtn')}</span>
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {renderPhasePill()}
+                <button
+                  type="button"
+                  onClick={() => setShowHint((h) => !h)}
+                  className="porcelain-button inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                >
+                  <Eye size={11} className="text-[#375D4B]" />
+                  <span>{t(ui, 'hintBtn')}</span>
+                </button>
+              </div>
             </div>
 
             {/* Speaker Question Bubble (Clean luxury vector badge, zero emoji!) */}

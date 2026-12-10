@@ -15,7 +15,11 @@ import {
   entriesToTraceChars,
   getAlphabetPackForLanguage,
 } from './alphabetFoundations';
-import { TEN_SECTIONS_META, TWENTY_UNIT_THEMES } from './sectionBlueprint';
+import {
+  getSeedsForSectionUnit,
+  TEN_SECTIONS_META,
+  TWENTY_UNIT_THEMES,
+} from './sectionBlueprint';
 import { getDialogueQAForLanguage } from './dialogueQA';
 import { translateBatchViaGoogle, translateViaGoogle } from '../utils/audio';
 import { detectSentenceKind } from '../utils/visualEmoji';
@@ -52,10 +56,10 @@ interface CourseBank {
  */
 const INTERMEDIATE_ENGLISH_BANK: CourseBank = {
   basics1: [
-    ['Break the ice', 'brayk thuh ais', ['Break', 'the', 'ice'], ['cold', 'glass', 'run'], 'Start a relaxed conversation', 'ละลายพฤติกรรม / เริ่มบทสนทนา'],
     ['Touch base', 'tuch bays', ['Touch', 'base'], ['move', 'line', 'hand'], 'Briefly check in and reconnect', 'ติดต่ออัปเดตสั้นๆ'],
-    ['Fair enough', 'fair i-nuf', ['Fair', 'enough'], ['very', 'much', 'true'], 'Reasonable and acceptable', 'ฟังดูมีเหตุผล / เข้าใจได้'],
     ['Make sense', 'mayk sens', ['Make', 'sense'], ['take', 'time', 'clear'], 'Be logical and understandable', 'สมเหตุสมผล / เข้าใจง่าย'],
+    ['Fair enough', 'fair i-nuf', ['Fair', 'enough'], ['very', 'much', 'true'], 'Reasonable and acceptable', 'ฟังดูมีเหตุผล / เข้าใจได้'],
+    ['Break the ice', 'brayk thuh ais', ['Break', 'the', 'ice'], ['cold', 'glass', 'run'], 'Start a relaxed conversation', 'ละลายพฤติกรรม / เริ่มบทสนทนา'],
   ],
   basics2: [
     ['On the same page', 'on thuh saym payj', ['On', 'the', 'same', 'page'], ['next', 'book', 'side'], 'Sharing the same understanding', 'เข้าใจตรงกัน'],
@@ -102,10 +106,10 @@ const INTERMEDIATE_ENGLISH_BANK: CourseBank = {
 const FLAGSHIP_BANKS: Record<string, CourseBank> = {
   en: {
     basics1: [
-      ['Hello', 'he-loh', ['Hello'], ['Water', 'Yes', 'Coffee'], 'Hello', 'สวัสดี'],
-      ['Thank you', 'thangk yoo', ['Thank', 'you'], ['Please', 'No', 'Good'], 'Thank you', 'ขอบคุณ'],
       ['Yes', 'yes', ['Yes'], ['No', 'Hello', 'Water'], 'Yes', 'ใช่'],
+      ['Hello', 'he-loh', ['Hello'], ['Water', 'Yes', 'Coffee'], 'Hello', 'สวัสดี'],
       ['Water', 'waw-ter', ['Water'], ['Coffee', 'Tea', 'Yes'], 'Water', 'น้ำ'],
+      ['Thank you', 'thangk yoo', ['Thank', 'you'], ['Please', 'No', 'Good'], 'Thank you', 'ขอบคุณ'],
     ],
     basics2: [
       ['Good morning', 'good mor-ning', ['Good', 'morning'], ['night', 'water', 'coffee'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -147,10 +151,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   ja: {
     basics1: [
-      ['こんにちは', 'kon-ni-chi-wa', ['こんにちは'], ['ありがとう', 'はい', 'みず'], 'Hello', 'สวัสดี'],
-      ['ありがとう', 'a-ri-ga-tou', ['ありがとう'], ['こんにちは', 'いいえ', 'おちゃ'], 'Thank you', 'ขอบคุณ'],
       ['はい', 'ha-i', ['はい'], ['いいえ', 'みず', 'ここ'], 'Yes', 'ใช่ / ครับ / ค่ะ'],
       ['みず', 'mi-zu', ['みず'], ['コーヒー', 'はい', 'ありがとう'], 'Water', 'น้ำเปล่า'],
+      ['ありがとう', 'a-ri-ga-tou', ['ありがとう'], ['こんにちは', 'いいえ', 'おちゃ'], 'Thank you', 'ขอบคุณ'],
+      ['こんにちは', 'kon-ni-chi-wa', ['こんにちは'], ['ありがとう', 'はい', 'みず'], 'Hello', 'สวัสดี'],
     ],
     basics2: [
       ['おはよう ございます', 'o-ha-you go-za-i-ma-su', ['おはよう', 'ございます'], ['こんばんは', 'ありがとう', 'はい'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -192,10 +196,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   ko: {
     basics1: [
-      ['안녕하세요', 'an-nyeong-ha-se-yo', ['안녕하세요'], ['감사합니다', '네', '물'], 'Hello', 'สวัสดี'],
-      ['감사합니다', 'gam-sa-ham-ni-da', ['감사합니다'], ['안녕하세요', '아니요', '커피'], 'Thank you', 'ขอบคุณ'],
       ['네', 'ne', ['네'], ['아니요', '물', '여기'], 'Yes', 'ใช่ / ครับ / ค่ะ'],
       ['물', 'mul', ['물'], ['커피', '네', '차'], 'Water', 'น้ำเปล่า'],
+      ['안녕하세요', 'an-nyeong-ha-se-yo', ['안녕하세요'], ['감사합니다', '네', '물'], 'Hello', 'สวัสดี'],
+      ['감사합니다', 'gam-sa-ham-ni-da', ['감사합니다'], ['안녕하세요', '아니요', '커피'], 'Thank you', 'ขอบคุณ'],
     ],
     basics2: [
       ['좋은 아침', 'jo-eun a-chim', ['좋은', '아침'], ['저녁', '물', '커피'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -237,10 +241,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   th: {
     basics1: [
-      ['สวัสดี', 'sa-wat-dee', ['สวัสดี'], ['ขอบคุณ', 'ใช่', 'น้ำ'], 'Hello', 'สวัสดี'],
-      ['ขอบคุณ', 'khop-khun', ['ขอบคุณ'], ['สวัสดี', 'ไม่', 'กาแฟ'], 'Thank you', 'ขอบคุณ'],
       ['ใช่', 'chai', ['ใช่'], ['ไม่', 'น้ำ', 'ดี'], 'Yes', 'ใช่'],
       ['น้ำ', 'nam', ['น้ำ'], ['กาแฟ', 'ชา', 'ใช่'], 'Water', 'น้ำ'],
+      ['สวัสดี', 'sa-wat-dee', ['สวัสดี'], ['ขอบคุณ', 'ใช่', 'น้ำ'], 'Hello', 'สวัสดี'],
+      ['ขอบคุณ', 'khop-khun', ['ขอบคุณ'], ['สวัสดี', 'ไม่', 'กาแฟ'], 'Thank you', 'ขอบคุณ'],
     ],
     basics2: [
       ['สวัสดี ครับ', 'sa-wat-dee khrap', ['สวัสดี', 'ครับ'], ['ขอบคุณ', 'น้ำ', 'ร้อน'], 'Hello (polite)', 'สวัสดีครับ'],
@@ -282,10 +286,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   zh: {
     basics1: [
-      ['你好', 'nǐ hǎo', ['你好'], ['谢谢', '水', '是'], 'Hello', 'สวัสดี'],
-      ['谢谢', 'xiè xie', ['谢谢'], ['你好', '不', '茶'], 'Thank you', 'ขอบคุณ'],
       ['是', 'shì', ['是'], ['不', '水', '好'], 'Yes', 'ใช่'],
       ['水', 'shuǐ', ['水'], ['茶', '咖啡', '是'], 'Water', 'น้ำเปล่า'],
+      ['你好', 'nǐ hǎo', ['你好'], ['谢谢', '水', '是'], 'Hello', 'สวัสดี'],
+      ['谢谢', 'xiè xie', ['谢谢'], ['你好', '不', '茶'], 'Thank you', 'ขอบคุณ'],
     ],
     basics2: [
       ['早上 好', 'zǎo shang hǎo', ['早上', '好'], ['晚上', '谢谢', '水'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -327,10 +331,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   fr: {
     basics1: [
-      ['Bonjour', 'bon-zhoor', ['Bonjour'], ['Merci', 'Oui', 'Eau'], 'Hello', 'สวัสดี'],
-      ['Merci', 'mer-see', ['Merci'], ['Bonjour', 'Non', 'Café'], 'Thank you', 'ขอบคุณ'],
       ['Oui', 'wee', ['Oui'], ['Non', 'Eau', 'Très'], 'Yes', 'ใช่'],
       ['Eau', 'oh', ['Eau'], ['Café', 'Thé', 'Oui'], 'Water', 'น้ำเปล่า'],
+      ['Merci', 'mer-see', ['Merci'], ['Bonjour', 'Non', 'Café'], 'Thank you', 'ขอบคุณ'],
+      ['Bonjour', 'bon-zhoor', ['Bonjour'], ['Merci', 'Oui', 'Eau'], 'Hello', 'สวัสดี'],
     ],
     basics2: [
       ['Merci beaucoup', 'mer-see boh-koo', ['Merci', 'beaucoup'], ['bonjour', 'non', 'eau'], 'Thank you very much', 'ขอบคุณมาก'],
@@ -372,10 +376,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   es: {
     basics1: [
-      ['Hola', 'o-la', ['Hola'], ['Gracias', 'Sí', 'Agua'], 'Hello', 'สวัสดี'],
-      ['Gracias', 'gra-syas', ['Gracias'], ['Hola', 'No', 'Café'], 'Thank you', 'ขอบคุณ'],
       ['Sí', 'see', ['Sí'], ['No', 'Agua', 'Bien'], 'Yes', 'ใช่'],
+      ['Hola', 'o-la', ['Hola'], ['Gracias', 'Sí', 'Agua'], 'Hello', 'สวัสดี'],
       ['Agua', 'a-gwa', ['Agua'], ['Café', 'Té', 'Sí'], 'Water', 'น้ำเปล่า'],
+      ['Gracias', 'gra-syas', ['Gracias'], ['Hola', 'No', 'Café'], 'Thank you', 'ขอบคุณ'],
     ],
     basics2: [
       ['Buenos días', 'bwe-nos dee-as', ['Buenos', 'días'], ['noches', 'agua', 'gracias'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -417,9 +421,9 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   de: {
     basics1: [
+      ['Ja', 'ya', ['Ja'], ['Nein', 'Wasser', 'Gut'], 'Yes', 'ใช่'],
       ['Hallo', 'ha-lo', ['Hallo'], ['Danke', 'Ja', 'Wasser'], 'Hello', 'สวัสดี'],
       ['Danke', 'dan-ke', ['Danke'], ['Hallo', 'Nein', 'Kaffee'], 'Thank you', 'ขอบคุณ'],
-      ['Ja', 'ya', ['Ja'], ['Nein', 'Wasser', 'Gut'], 'Yes', 'ใช่'],
       ['Wasser', 'va-ser', ['Wasser'], ['Kaffee', 'Tee', 'Ja'], 'Water', 'น้ำเปล่า'],
     ],
     basics2: [
@@ -462,10 +466,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   it: {
     basics1: [
-      ['Ciao', 'chow', ['Ciao'], ['Grazie', 'Sì', 'Acqua'], 'Hello', 'สวัสดี'],
-      ['Grazie', 'gra-tsye', ['Grazie'], ['Ciao', 'No', 'Caffè'], 'Thank you', 'ขอบคุณ'],
       ['Sì', 'see', ['Sì'], ['No', 'Acqua', 'Bene'], 'Yes', 'ใช่'],
+      ['Ciao', 'chow', ['Ciao'], ['Grazie', 'Sì', 'Acqua'], 'Hello', 'สวัสดี'],
       ['Acqua', 'ak-wa', ['Acqua'], ['Caffè', 'Tè', 'Sì'], 'Water', 'น้ำเปล่า'],
+      ['Grazie', 'gra-tsye', ['Grazie'], ['Ciao', 'No', 'Caffè'], 'Thank you', 'ขอบคุณ'],
     ],
     basics2: [
       ['Buongiorno', 'bwon-jor-no', ['Buongiorno'], ['grazie', 'sera', 'acqua'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -507,10 +511,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   ru: {
     basics1: [
-      ['Привет', 'pree-vyet', ['Привет'], ['Спасибо', 'Да', 'Вода'], 'Hello', 'สวัสดี'],
-      ['Спасибо', 'spa-see-bo', ['Спасибо'], ['Привет', 'Нет', 'Кофе'], 'Thank you', 'ขอบคุณ'],
       ['Да', 'da', ['Да'], ['Нет', 'Вода', 'Хорошо'], 'Yes', 'ใช่'],
       ['Вода', 'vo-da', ['Вода'], ['Кофе', 'Чай', 'Да'], 'Water', 'น้ำเปล่า'],
+      ['Привет', 'pree-vyet', ['Привет'], ['Спасибо', 'Да', 'Вода'], 'Hello', 'สวัสดี'],
+      ['Спасибо', 'spa-see-bo', ['Спасибо'], ['Привет', 'Нет', 'Кофе'], 'Thank you', 'ขอบคุณ'],
     ],
     basics2: [
       ['Доброе утро', 'do-bro-ye oo-tro', ['Доброе', 'утро'], ['вечер', 'спасибо', 'вода'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -552,10 +556,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   ar: {
     basics1: [
-      ['مرحبا', 'mar-ha-ban', ['مرحبا'], ['شكرا', 'نعم', 'ماء'], 'Hello', 'สวัสดี'],
-      ['شكرا', 'shuk-ran', ['شكرا'], ['مرحبا', 'لا', 'قهوة'], 'Thank you', 'ขอบคุณ'],
-      ['نعم', 'na-am', ['نعم'], ['لا', 'ماء', 'جيد'], 'Yes', 'ใช่'],
       ['ماء', 'maa', ['ماء'], ['قهوة', 'شاي', 'نعم'], 'Water', 'น้ำเปล่า'],
+      ['نعم', 'na-am', ['نعم'], ['لا', 'ماء', 'جيد'], 'Yes', 'ใช่'],
+      ['شكرا', 'shuk-ran', ['شكرا'], ['مرحبا', 'لا', 'قهوة'], 'Thank you', 'ขอบคุณ'],
+      ['مرحبا', 'mar-ha-ban', ['مرحبا'], ['شكرا', 'نعم', 'ماء'], 'Hello', 'สวัสดี'],
     ],
     basics2: [
       ['صباح الخير', 'sa-baah al-khayr', ['صباح', 'الخير'], ['مساء', 'شكرا', 'ماء'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -597,10 +601,10 @@ const FLAGSHIP_BANKS: Record<string, CourseBank> = {
 
   vi: {
     basics1: [
-      ['Xin chào', 'sin chow', ['Xin', 'chào'], ['Cảm', 'Vâng', 'Nước'], 'Hello', 'สวัสดี'],
-      ['Cảm ơn', 'kam on', ['Cảm', 'ơn'], ['Xin', 'Không', 'Trà'], 'Thank you', 'ขอบคุณ'],
       ['Vâng', 'vung', ['Vâng'], ['Không', 'Nước', 'Tốt'], 'Yes', 'ใช่'],
       ['Nước', 'nwok', ['Nước'], ['Cà', 'Trà', 'Vâng'], 'Water', 'น้ำเปล่า'],
+      ['Cảm ơn', 'kam on', ['Cảm', 'ơn'], ['Xin', 'Không', 'Trà'], 'Thank you', 'ขอบคุณ'],
+      ['Xin chào', 'sin chow', ['Xin', 'chào'], ['Cảm', 'Vâng', 'Nước'], 'Hello', 'สวัสดี'],
     ],
     basics2: [
       ['Chào buổi sáng', 'chow bwoy sang', ['Chào', 'buổi', 'sáng'], ['tối', 'nước', 'cảm'], 'Good morning', 'อรุณสวัสดิ์'],
@@ -677,10 +681,10 @@ function buildUniversalBank(langCode: string): CourseBank {
 
   return {
     basics1: [
-      make(s.hello, dA, 'Hello', 'สวัสดี'),
-      make(s.thankYou, dB, 'Thank you', 'ขอบคุณ'),
       make(s.yes, dA, 'Yes', 'ใช่'),
       make(s.water, dB, 'Water', 'น้ำเปล่า'),
+      make(s.hello, dA, 'Hello', 'สวัสดี'),
+      make(s.thankYou, dB, 'Thank you', 'ขอบคุณ'),
     ],
     basics2: [
       make(s.goodMorning, dB, 'Good morning', 'อรุณสวัสดิ์'),
@@ -722,6 +726,33 @@ function buildUniversalBank(langCode: string): CourseBank {
 }
 
 /**
+ * Computes an ease score (lower = shorter & simpler) so lessons consistently
+ * open with the shortest, most approachable word before climbing to longer phrases.
+ */
+function phraseEaseScore(p: PhraseItem): number {
+  const tokenWeight = Math.max(1, p.tokens.length) * 100;
+  const charWeight = p.target.replace(/\s+/g, '').length;
+  return tokenWeight + charWeight;
+}
+
+function sortByEase(items: PhraseItem[]): PhraseItem[] {
+  return [...items].sort((a, b) => phraseEaseScore(a) - phraseEaseScore(b));
+}
+
+/**
+ * Explicit ascending lesson slices over a unit's 10 easy->hard sorted seeds:
+ * L1 (Core Words) -> L2 (Word Pairs) -> L3 (Short Phrases) -> L4 (Sentences) -> L5 (Real Scenarios) -> L6 (Crown Synthesis)
+ */
+const LESSON_SEED_SLICES: number[][] = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], // L1: purest easiest 4 words first, climbing to 10
+  [2, 3, 4, 5, 0, 1, 6, 7, 8, 9], // L2: bridges core words into 2-word pairs
+  [4, 5, 6, 7, 0, 1, 2, 3, 8, 9], // L3: everyday short phrases + review
+  [5, 6, 7, 8, 4, 9, 0, 1, 2, 3], // L4: practical sentences
+  [6, 7, 8, 9, 4, 5, 2, 3, 0, 1], // L5: full realistic scenarios
+  [0, 4, 6, 8, 1, 5, 7, 9, 2, 3], // L6: balanced crown synthesis from easy to hard
+];
+
+/**
  * Generates structured Sections & Lessons tailored to:
  * - Target language (langCode)
  * - Learner's native language (uiLang): e.g., English speaker studying English gets INTERMEDIATE ENGLISH automatically!
@@ -739,48 +770,61 @@ export function getSectionsForLanguage(
   const traceChars = getTraceCharsForLanguage(langCode);
   const lang = getLanguageByCode(langCode);
 
-  const b1 = toPhraseItems(langCode, 'b1', bank.basics1);
-  const b2 = toPhraseItems(langCode, 'b2', bank.basics2);
-  const p3 = toPhraseItems(langCode, 'p3', bank.phrases3);
-  const c = toPhraseItems(langCode, 'cafe', bank.cafe);
-  const sh = toPhraseItems(langCode, 'shop', bank.shopping);
-  const tr = toPhraseItems(langCode, 'travel', bank.travel);
-  const so = toPhraseItems(langCode, 'social', bank.social);
+  const b1 = sortByEase(toPhraseItems(langCode, 'b1', bank.basics1));
+  const b2 = sortByEase(toPhraseItems(langCode, 'b2', bank.basics2));
+  const p3 = sortByEase(toPhraseItems(langCode, 'p3', bank.phrases3));
+  const c = sortByEase(toPhraseItems(langCode, 'cafe', bank.cafe));
+  const sh = sortByEase(toPhraseItems(langCode, 'shop', bank.shopping));
+  const tr = sortByEase(toPhraseItems(langCode, 'travel', bank.travel));
+  const so = sortByEase(toPhraseItems(langCode, 'social', bank.social));
 
   // Full native pool for flagship/starter Section 1 Units 1–3 (10 progressive items per lesson: 4 -> 6 -> 8 -> 10!)
   const allNativePool: PhraseItem[] = [...b1, ...b2, ...p3, ...c, ...sh, ...tr, ...so];
 
+  /**
+   * Builds a 10-item progressive pool where:
+   * - First 4 (Round 1) are the primary focus items sorted easiest -> slightly longer
+   * - Next 6 (Rounds 2, 3, 4) expand smoothly from simpler -> richer phrases!
+   */
   const buildProgressivePool = (primary: PhraseItem[], extras: PhraseItem[]): PhraseItem[] => {
     const seen = new Set<string>();
-    const out: PhraseItem[] = [];
-    for (const item of [...primary, ...extras]) {
+    const head: PhraseItem[] = [];
+    for (const item of sortByEase(primary)) {
       if (!seen.has(item.id)) {
         seen.add(item.id);
-        out.push(item);
+        head.push(item);
       }
-      if (out.length >= 10) break;
+      if (head.length >= 4) break;
     }
-    return out;
+    const tail: PhraseItem[] = [];
+    for (const item of sortByEase(extras)) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        tail.push(item);
+      }
+      if (head.length + tail.length >= 10) break;
+    }
+    return [...head, ...tail];
   };
 
   const makeSeedPhrases = (
     secNum: number,
     unitNum: number,
-    lessonIdx: number,
+    tierIdx: number,
     seeds: [string, string][]
   ): PhraseItem[] => {
-    // Rotate seeds slightly per lesson within the unit so each of the 5–6 lessons focuses on fresh combinations
-    const rotated = seeds.map((_, i) => seeds[(i + lessonIdx) % seeds.length]);
-    return rotated.map(([en, th], idx) => {
+    const slice = LESSON_SEED_SLICES[tierIdx % LESSON_SEED_SLICES.length];
+    const ordered = slice.map((seedIdx) => seeds[seedIdx % seeds.length]);
+    return ordered.map(([en, th], idx) => {
       const target = langCode === 'th' ? th : en;
       const tokens = tokenizeSmart(target);
       const distractors = [
-        rotated[(idx + 2) % rotated.length][0].split(' ')[0],
-        rotated[(idx + 4) % rotated.length][0].split(' ')[0],
-        rotated[(idx + 6) % rotated.length][0].split(' ')[0],
+        ordered[(idx + 2) % ordered.length][0].split(' ')[0],
+        ordered[(idx + 4) % ordered.length][0].split(' ')[0],
+        ordered[(idx + 6) % ordered.length][0].split(' ')[0],
       ];
       return {
-        id: `${langCode}-s${secNum}-u${unitNum}-l${lessonIdx}-p${idx}`,
+        id: `${langCode}-s${secNum}-u${unitNum}-l${tierIdx}-p${idx}`,
         target,
         romanization: langCode === 'en' ? en.toLowerCase() : undefined,
         tokens,
@@ -842,7 +886,8 @@ export function getSectionsForLanguage(
 
       const lessonSpecs: LessonSpec[] = useCuratedNative
         ? (() => {
-            // Intermediate English B2 (English speaker studying English) stays intermediate!
+            // Intermediate English B2 (English speaker studying English) stays intermediate,
+            // while still climbing smoothly from medium idioms -> full nuanced dialogues!
             if (isIntermediateEnglish) {
               const uPrimary = unitNum === 1 ? b1 : unitNum === 2 ? c : tr;
               const uSecond = unitNum === 1 ? b2 : unitNum === 2 ? sh : so;
@@ -852,12 +897,12 @@ export function getSectionsForLanguage(
                   key: 'l1',
                   titleEn: unitNum === 1 ? 'Natural Idioms I' : `${theme.titleEn}: Core Idioms`,
                   titleTh: `${theme.titleTh} — สำนวนหลัก`,
-                  subtitleEn: 'Round 1: 4 idioms → expanding +2 each round',
+                  subtitleEn: 'Round 1: 4 core idioms → expanding +2 each round',
                   subtitleTh: 'รอบ 1 เรียน 4 สำนวน → เพิ่มทีละ +2 ในรอบถัดไป',
                   icon: 'compass',
                   xp: 35,
                   phrases: buildProgressivePool(uPrimary, [...uSecond, ...uThird]),
-                  difficulty: 'hard',
+                  difficulty: 'medium',
                 },
                 {
                   key: 'l2',
@@ -868,7 +913,7 @@ export function getSectionsForLanguage(
                   icon: 'wave',
                   xp: 40,
                   phrases: buildProgressivePool(uSecond, [...uPrimary, ...uThird]),
-                  difficulty: 'hard',
+                  difficulty: 'medium',
                 },
                 {
                   key: 'l3',
@@ -879,7 +924,7 @@ export function getSectionsForLanguage(
                   icon: 'mic',
                   xp: 40,
                   phrases: buildProgressivePool(uThird, [...uPrimary, ...uSecond]),
-                  difficulty: 'hard',
+                  difficulty: 'medium',
                 },
                 {
                   key: 'l4',
@@ -1144,75 +1189,80 @@ export function getSectionsForLanguage(
               },
             ];
           })()
-        : [
-            {
-              key: 'l1',
-              titleEn: `${theme.titleEn}: First 4 Words`,
-              titleTh: `${theme.titleTh} — 4 คำเริ่มต้น`,
-              subtitleEn: 'Round 1 starts with 4 words, expanding +2 each round',
-              subtitleTh: 'เริ่มจาก 4 คำง่ายๆ แล้วเพิ่มทีละ 2 คำในรอบถัดไป',
-              icon: 'compass',
-              xp: 30 + secMeta.number * 2,
-              phrases: makeSeedPhrases(secMeta.number, unitNum, 0, theme.seeds),
-              difficulty: isSec1 && unitNum <= 5 ? 'easy' : 'medium',
-            },
-            {
-              key: 'l2',
-              titleEn: `${theme.categoryEn}: Building Pairs`,
-              titleTh: `${theme.categoryTh} — ขยายคำศัพท์`,
-              subtitleEn: 'Combine new words with prior vocabulary seamlessly',
-              subtitleTh: 'ผสมผสานคำใหม่ร่วมกับคำที่เรียนแล้วอย่างลื่นไหล',
-              icon: 'spark',
-              xp: 35 + secMeta.number * 2,
-              phrases: makeSeedPhrases(secMeta.number, unitNum, 2, theme.seeds),
-              difficulty: isSec1 && unitNum <= 5 ? 'easy' : 'medium',
-            },
-            {
-              key: 'l3',
-              titleEn: `${theme.categoryEn}: Listen & Tap`,
-              titleTh: `${theme.categoryTh} — ฝึกฟังและกดคำ`,
-              subtitleEn: 'Train your ear with normal & ultra-slow native audio',
-              subtitleTh: 'ฝึกแยกเสียงเจ้าของภาษาทั้งความเร็วปกติและช้าพิเศษ',
-              icon: 'wave',
-              xp: 35 + secMeta.number * 2,
-              phrases: makeSeedPhrases(secMeta.number, unitNum, 4, theme.seeds),
-              difficulty: 'medium',
-            },
-            {
-              key: 'l4',
-              titleEn: `${theme.categoryEn}: Speak Atelier`,
-              titleTh: `${theme.categoryTh} — ฝึกพูดโต้ตอบ`,
-              subtitleEn: 'Build vocal confidence with native pronunciation checks',
-              subtitleTh: 'ฝึกพูดออกเสียงจริงพร้อมคะแนนความแม่นยำ',
-              icon: 'mic',
-              xp: 40 + secMeta.number * 2,
-              phrases: makeSeedPhrases(secMeta.number, unitNum, 6, theme.seeds),
-              difficulty: 'medium',
-            },
-            {
-              key: 'l5',
-              titleEn: `${theme.categoryEn}: Real Scenarios`,
-              titleTh: `${theme.categoryTh} — ประยุกต์ใช้จริง`,
-              subtitleEn: 'Apply full sentences in realistic daily contexts',
-              subtitleTh: 'นำคำศัพท์ทั้งหมดมาใช้ในประโยคสถานการณ์จริง',
-              icon: 'gem',
-              xp: 45 + secMeta.number * 2,
-              phrases: makeSeedPhrases(secMeta.number, unitNum, 8, theme.seeds),
-              difficulty: 'hard',
-            },
-            {
-              key: 'l6',
-              titleEn: `Unit ${unitNum} — Crown Review`,
-              titleTh: `ทบทวนพิชิตยูนิต ${unitNum}`,
-              subtitleEn: 'Synthesize every word from this unit to earn the Crown',
-              subtitleTh: 'ทบทวนคำศัพท์ครบทั้งยูนิตเพื่อคว้ามงกุฎทองคำ',
-              icon: 'crown',
-              xp: 55 + secMeta.number * 2,
-              phrases: makeSeedPhrases(secMeta.number, unitNum, 1, theme.seeds),
-              difficulty: 'hard',
-              isReview: true,
-            },
-          ];
+        : (() => {
+            const unitSeeds = getSeedsForSectionUnit(secMeta.number, uIdx);
+            const isBeginnerBand = secMeta.number <= 2;
+            const isPreIntBand = secMeta.number <= 4;
+            return [
+              {
+                key: 'l1',
+                titleEn: `${theme.titleEn}: Core Words`,
+                titleTh: `${theme.titleTh} — คำศัพท์เริ่มต้น`,
+                subtitleEn: 'Start with the 4 shortest core items, then expand +2 per round',
+                subtitleTh: 'เริ่มจาก 4 คำที่สั้นและง่ายที่สุด แล้วค่อยๆ เพิ่มทีละ 2 คำในรอบถัดไป',
+                icon: 'compass',
+                xp: 30 + secMeta.number * 2,
+                phrases: makeSeedPhrases(secMeta.number, unitNum, 0, unitSeeds),
+                difficulty: isPreIntBand ? 'easy' : 'medium',
+              },
+              {
+                key: 'l2',
+                titleEn: `${theme.categoryEn}: Short Combinations`,
+                titleTh: `${theme.categoryTh} — จับคู่คำสั้นๆ`,
+                subtitleEn: 'Bridge learned words into natural 2-word expressions',
+                subtitleTh: 'ต่อยอดคำที่เรียนแล้วเป็นวลีสั้น 2 คำอย่างเป็นธรรมชาติ',
+                icon: 'spark',
+                xp: 35 + secMeta.number * 2,
+                phrases: makeSeedPhrases(secMeta.number, unitNum, 1, unitSeeds),
+                difficulty: isBeginnerBand ? 'easy' : 'medium',
+              },
+              {
+                key: 'l3',
+                titleEn: `${theme.categoryEn}: Everyday Phrases`,
+                titleTh: `${theme.categoryTh} — วลีใช้จริง & ถาม-ตอบ`,
+                subtitleEn: 'Listen, assemble everyday phrases, and try 1 contextual Q&A',
+                subtitleTh: 'ฟังและเรียงวลีในชีวิตประจำวัน พร้อมเริ่มตอบคำถามตามบริบท 1 ข้อ',
+                icon: 'wave',
+                xp: 35 + secMeta.number * 2,
+                phrases: makeSeedPhrases(secMeta.number, unitNum, 2, unitSeeds),
+                difficulty: 'medium',
+              },
+              {
+                key: 'l4',
+                titleEn: `${theme.categoryEn}: Practical Sentences`,
+                titleTh: `${theme.categoryTh} — ฝึกพูดเต็มประโยค`,
+                subtitleEn: 'Speak full everyday sentences with native pronunciation scoring',
+                subtitleTh: 'ฝึกฟังและพูดประโยคเต็มอย่างมั่นใจพร้อมคะแนนความแม่นยำ',
+                icon: 'mic',
+                xp: 40 + secMeta.number * 2,
+                phrases: makeSeedPhrases(secMeta.number, unitNum, 3, unitSeeds),
+                difficulty: isPreIntBand ? 'medium' : 'hard',
+              },
+              {
+                key: 'l5',
+                titleEn: `${theme.categoryEn}: Real Scenarios`,
+                titleTh: `${theme.categoryTh} — สถานการณ์จริง`,
+                subtitleEn: 'Master rich sentences and 2 realistic word-tile Q&A dialogues',
+                subtitleTh: 'ประยุกต์ใช้ประโยคเต็มรูปแบบและตอบบทสนทนาจริง 2 ข้อ',
+                icon: 'gem',
+                xp: 45 + secMeta.number * 2,
+                phrases: makeSeedPhrases(secMeta.number, unitNum, 4, unitSeeds),
+                difficulty: 'hard',
+              },
+              {
+                key: 'l6',
+                titleEn: `Unit ${unitNum} — Crown Review`,
+                titleTh: `ทบทวนพิชิตยูนิต ${unitNum}`,
+                subtitleEn: 'Synthesize every tier from core words to full sentences',
+                subtitleTh: 'ทบทวนครบทุกขั้นตั้งแต่คำง่ายถึงประโยคเต็มเพื่อปลดล็อกยูนิตถัดไป',
+                icon: 'crown',
+                xp: 55 + secMeta.number * 2,
+                phrases: makeSeedPhrases(secMeta.number, unitNum, 5, unitSeeds),
+                difficulty: 'hard',
+                isReview: true,
+              },
+            ];
+          })();
 
       const lessons: LessonDefinition[] = lessonSpecs.map((spec, idx) => ({
         id: `${unitId}-${spec.key}`,
@@ -1391,6 +1441,9 @@ export function buildSkipExamLesson(
     if (!examPhrases.some((e) => e.id === p.id)) examPhrases.push(p);
   }
 
+  // Sort exam phrases easiest -> hardest so the placement test warms up gently before harder sentences
+  const sortedExamPhrases = sortByEase(examPhrases);
+
   // Any sampled phrase from Units 4–20 needs hydration when target language is not English/Thai
   const needsTranslation = langCode !== 'en' && langCode !== 'th';
 
@@ -1405,7 +1458,8 @@ export function buildSkipExamLesson(
     icon: 'crown',
     maxRounds: 1,
     xpReward: 150,
-    phrases: examPhrases,
+    phrases: sortedExamPhrases,
+    difficulty: targetSectionNumber <= 2 ? 'medium' : 'hard',
     needsTranslation,
     isSectionReview: true,
   };
@@ -1446,6 +1500,7 @@ export function buildSkipUnitExamLesson(
     }
   }
 
+  const sortedExamPhrases = sortByEase(examPhrases);
   const needsTranslation = langCode !== 'en' && langCode !== 'th';
 
   return {
@@ -1460,7 +1515,7 @@ export function buildSkipUnitExamLesson(
     icon: 'crown',
     maxRounds: 1,
     xpReward: 80,
-    phrases: examPhrases,
+    phrases: sortedExamPhrases,
     difficulty: targetUnitNumber <= 2 ? 'medium' : 'hard',
     needsTranslation,
     isSectionReview: true,
@@ -1672,6 +1727,7 @@ export function buildExercisesForLesson(
     return lesson.traceChars.slice(0, 4).map((tc, idx) => ({
       id: `${lesson.id}-trace-${roundNumber}-${idx}-${tc.char}`,
       type: 'trace-script' as const,
+      phase: (Math.min(4, idx + 1) as 1 | 2 | 3 | 4),
       phrase: fullPhrases[idx % fullPhrases.length],
       traceChar: tc,
       roundLevel: roundNumber,
@@ -1703,6 +1759,7 @@ export function buildExercisesForLesson(
     return {
       id: `${lesson.id}-qa-${roundNumber}-${slotIdx}-${raw.id}`,
       type: 'dialogue-qa',
+      phase: 4,
       sentenceKind: 'question',
       phrase: syntheticPhrase,
       dialogue: {
@@ -1726,23 +1783,6 @@ export function buildExercisesForLesson(
   const isLetterLesson = Boolean(lesson.isAlphabetLesson);
   const diff: DifficultyLevel = lesson.difficulty ?? (isLetterLesson ? 'starter' : 'hard');
 
-  const makeListenTap = (phrase: PhraseItem, idx: number): ExerciseItem => ({
-    id: `${lesson.id}-lt-${roundNumber}-${idx}-${phrase.id}`,
-    type: 'listen-tap',
-    sentenceKind: isLetterLesson ? 'letter' : detectSentenceKind(phrase),
-    phrase,
-    wordBank: shuffle([...phrase.tokens, ...phrase.distractors.slice(0, 3)]),
-    roundLevel: roundNumber,
-  });
-
-  const makeSpeakRepeat = (phrase: PhraseItem, idx: number): ExerciseItem => ({
-    id: `${lesson.id}-sp-${roundNumber}-${idx}-${phrase.id}`,
-    type: 'speak-repeat',
-    sentenceKind: isLetterLesson ? 'letter' : detectSentenceKind(phrase),
-    phrase,
-    roundLevel: roundNumber,
-  });
-
   const makeListenChoice = (phrase: PhraseItem, idx: number): ExerciseItem => {
     const others = fullPhrases.filter((p) => p.id !== phrase.id);
     const wrongChoices = shuffle(others)
@@ -1755,6 +1795,7 @@ export function buildExercisesForLesson(
     return {
       id: `${lesson.id}-lc-${roundNumber}-${idx}-${phrase.id}`,
       type: 'listen-choice',
+      phase: 1,
       sentenceKind: isLetterLesson ? 'letter' : detectSentenceKind(phrase),
       phrase,
       choices: shuffle([
@@ -1774,6 +1815,7 @@ export function buildExercisesForLesson(
     return {
       id: `${lesson.id}-mp-${roundNumber}-${idx}`,
       type: 'match-pairs',
+      phase: 2,
       sentenceKind: isLetterLesson ? 'letter' : 'word',
       phrase: unique[0],
       pairs: unique.map((p) => ({
@@ -1786,151 +1828,253 @@ export function buildExercisesForLesson(
     };
   };
 
+  const makeListenTap = (phrase: PhraseItem, idx: number): ExerciseItem => ({
+    id: `${lesson.id}-lt-${roundNumber}-${idx}-${phrase.id}`,
+    type: 'listen-tap',
+    phase: 3,
+    sentenceKind: isLetterLesson ? 'letter' : detectSentenceKind(phrase),
+    phrase,
+    wordBank: shuffle([...phrase.tokens, ...phrase.distractors.slice(0, 3)]),
+    roundLevel: roundNumber,
+  });
+
+  const makeSpeakRepeat = (phrase: PhraseItem, idx: number): ExerciseItem => ({
+    id: `${lesson.id}-sp-${roundNumber}-${idx}-${phrase.id}`,
+    type: 'speak-repeat',
+    phase: 4,
+    sentenceKind: isLetterLesson ? 'letter' : detectSentenceKind(phrase),
+    phrase,
+    roundLevel: roundNumber,
+  });
+
   if (modeFilter === 'speak') {
+    const ordered = sortByEase(phrases);
     return Array.from({ length: 8 }, (_, idx) =>
-      makeSpeakRepeat(phrases[idx % phrases.length], idx)
+      makeSpeakRepeat(ordered[idx % ordered.length], idx)
     );
   }
 
   if (modeFilter === 'listen') {
+    const ordered = sortByEase(phrases);
     return Array.from({ length: 8 }, (_, idx) =>
       isLetterLesson
-        ? makeListenChoice(phrases[idx % phrases.length], idx)
-        : makeListenTap(phrases[idx % phrases.length], idx)
+        ? makeListenChoice(ordered[idx % ordered.length], idx)
+        : makeListenTap(ordered[idx % ordered.length], idx)
     );
   }
 
-  const p = (i: number) => phrases[i % phrases.length];
-
-  // === LEVEL 1: STARTER (ALPHABET / HIRAGANA / HANGUL / HANZI / PHONICS) ===
-  // Ultra-gentle 8 exercises: pure hear-and-pick, speak-the-sound, and match-pairs.
-  // ZERO scary sentences, ZERO multi-word scrambling, ZERO complex Q&A!
-  if (diff === 'starter' || isLetterLesson) {
-    if (roundNumber === 1) {
-      return [
-        makeListenChoice(p(0), 0),
-        makeSpeakRepeat(p(0), 1),
-        makeListenChoice(p(1), 2),
-        makeSpeakRepeat(p(1), 3),
-        makeListenChoice(p(2), 4),
-        makeListenChoice(p(3), 5),
-        makeMatchPairs(6, [p(0), p(1), p(2), p(3)]),
-        makeSpeakRepeat(p(2), 7),
-      ];
+  // Round-specific focus words sorted EASIEST -> HARDEST:
+  // Round 1: all 4 core words sorted shortest-first [a, b, c, d]
+  // Round 2/3/4: the 2 newly introduced words [newA, newB] (shortest first) + prior review words [revA, revB, revC, revD]
+  const pickRoundFocus = () => {
+    if (roundNumber === 1 || phrases.length <= 4) {
+      const sorted4 = sortByEase(phrases.slice(0, 4));
+      return {
+        f0: sorted4[0],
+        f1: sorted4[1 % sorted4.length],
+        f2: sorted4[2 % sorted4.length],
+        f3: sorted4[3 % sorted4.length],
+        r0: sorted4[0],
+        r1: sorted4[1 % sorted4.length],
+        r2: sorted4[2 % sorted4.length],
+        r3: sorted4[3 % sorted4.length],
+      };
     }
-    const leadA = Math.min(phrases.length - 1, roundNumber === 2 ? 4 : roundNumber === 3 ? 6 : 8);
-    const leadB = Math.min(phrases.length - 1, leadA + 1);
-    return [
-      makeListenChoice(p(leadA), 0),
-      makeSpeakRepeat(p(leadA), 1),
-      makeListenChoice(p(leadB), 2),
-      makeSpeakRepeat(p(leadB), 3),
-      makeListenChoice(p(0), 4),
-      makeMatchPairs(5, [p(leadA), p(leadB), p(1), p(2)]),
-      makeListenChoice(p(3), 6),
-      makeMatchPairs(7, [p(0), p(3), p(leadA), p(leadB)]),
-    ];
+
+    const newStart = Math.max(0, Math.min(phrases.length - 2, roundNumber === 2 ? 4 : roundNumber === 3 ? 6 : 8));
+    const newlyAdded = sortByEase(phrases.slice(newStart, Math.min(phrases.length, newStart + 2)));
+    const previousPool = sortByEase(phrases.slice(0, newStart));
+    const newA = newlyAdded[0] ?? phrases[0];
+    const newB = newlyAdded[1] ?? previousPool[0] ?? phrases[1 % phrases.length];
+    const revA = previousPool[0] ?? phrases[0];
+    const revB = previousPool[Math.min(previousPool.length - 1, 1)] ?? phrases[1 % phrases.length];
+    const revC = previousPool[Math.min(previousPool.length - 1, 2)] ?? revA;
+    const revD = previousPool[previousPool.length - 1] ?? revB;
+
+    return {
+      f0: newA,
+      f1: newB,
+      f2: revA,
+      f3: revB,
+      r0: revA,
+      r1: revB,
+      r2: revC,
+      r3: revD,
+    };
+  };
+
+  const { f0, f1, f2, f3, r0, r1, r2, r3 } = pickRoundFocus();
+
+  // Helper to assemble a strict 4-phase ascending lesson:
+  // Phase 1 (Recognize: listen-choice) -> Phase 2 (Match: match-pairs)
+  // -> Phase 3 (Build: listen-tap, shortest first) -> Phase 4 (Speak: speak-repeat -> Finale: dialogue-qa)
+  const buildStaircase = (spec: {
+    phase1Choices: PhraseItem[];
+    phase2Pairs: PhraseItem[];
+    phase3Taps: PhraseItem[];
+    phase4Speaks: PhraseItem[];
+    phase4Dialogues: number[];
+  }): ExerciseItem[] => {
+    const out: ExerciseItem[] = [];
+    let idx = 0;
+
+    // Phase 1: Warm-up Recognition (easiest first)
+    for (const item of spec.phase1Choices) {
+      out.push(makeListenChoice(item, idx++));
+    }
+
+    // Phase 2: Memory Consolidation (Match 4 pairs)
+    if (spec.phase2Pairs.length > 0) {
+      out.push(makeMatchPairs(idx++, spec.phase2Pairs));
+    }
+
+    // Phase 3: Active Listening & Word Assembly (sorted shortest -> longer!)
+    for (const item of sortByEase(spec.phase3Taps)) {
+      out.push(makeListenTap(item, idx++));
+    }
+
+    // Phase 4A: Speaking Practice (sorted shortest -> longer!)
+    for (const item of sortByEase(spec.phase4Speaks)) {
+      out.push(makeSpeakRepeat(item, idx++));
+    }
+
+    // Phase 4B: Boss Real Conversation Q&A (always at the very end!)
+    for (const offset of spec.phase4Dialogues) {
+      out.push(makeDialogueQA(idx++, offset));
+    }
+
+    return out;
+  };
+
+  // === TIER 1: STARTER (ULTRA-GENTLE RECOGNITION -> MATCH -> SPEAK) ===
+  if (diff === 'starter' || isLetterLesson) {
+    return buildStaircase({
+      phase1Choices: [f0, f1, f2, f3],
+      phase2Pairs: [f0, f1, f2, f3],
+      phase3Taps: [],
+      phase4Speaks: [f0, f1, f2],
+      phase4Dialogues: [],
+    });
   }
 
-  // === LEVEL 2: EASY VOCAB (REAL 1–2 WORD VOCABULARY + 1 GENTLE Q&A AT THE END!) ===
-  // Fun & practical 9 exercises: listen-choice, listen-tap, speak, match-pairs — real words from Q1!
+  // === TIER 2: EASY VOCAB (Smooth ramp across Rounds 1 -> 2 -> 3 -> 4!) ===
+  // Round 1 (8 Q): 4x Choice -> 1x Match -> 2x Tap -> 1x Speak (0 Q&A pressure on very first round!)
+  // Round 2 (9 Q): 3x Choice -> 1x Match -> 3x Tap -> 2x Speak
+  // Round 3 (10 Q): 2x Choice -> 1x Match -> 4x Tap -> 2x Speak -> 1x Gentle Q&A finale!
+  // Round 4 (10 Q): 2x Choice -> 1x Match -> 4x Tap -> 2x Speak -> 1x Q&A finale!
   if (diff === 'easy') {
-    const startIdx = roundNumber === 1 ? 0 : roundNumber === 2 ? 4 : roundNumber === 3 ? 6 : 8;
-    const a = p(startIdx);
-    const b = p(startIdx + 1);
-    const c = p(startIdx + 2);
-    const d = p(startIdx + 3);
-    return [
-      makeListenChoice(a, 0),
-      makeListenTap(a, 1),
-      makeSpeakRepeat(a, 2),
-      makeListenChoice(b, 3),
-      makeListenTap(b, 4),
-      makeListenChoice(c, 5),
-      makeMatchPairs(6, [a, b, c, d]),
-      makeSpeakRepeat(c, 7),
-      makeListenChoice(d, 8),
-    ];
+    if (roundNumber === 1) {
+      return buildStaircase({
+        phase1Choices: [f0, f1, f2, f3],
+        phase2Pairs: [f0, f1, f2, f3],
+        phase3Taps: [f0, f1],
+        phase4Speaks: [f0],
+        phase4Dialogues: [],
+      });
+    }
+    if (roundNumber === 2) {
+      return buildStaircase({
+        phase1Choices: [f0, f1, f2],
+        phase2Pairs: [f0, f1, f2, f3],
+        phase3Taps: [f0, f1, r1],
+        phase4Speaks: [f0, f1],
+        phase4Dialogues: [],
+      });
+    }
+    if (roundNumber === 3) {
+      return buildStaircase({
+        phase1Choices: [f0, f1],
+        phase2Pairs: [f0, f1, r0, r2],
+        phase3Taps: [f0, f1, r0, r1],
+        phase4Speaks: [f0, f1],
+        phase4Dialogues: [0],
+      });
+    }
+    return buildStaircase({
+      phase1Choices: [f0, f1],
+      phase2Pairs: [f0, f1, r1, r3],
+      phase3Taps: [f0, f1, r2, r3],
+      phase4Speaks: [f0, f1],
+      phase4Dialogues: [1],
+    });
   }
 
-  // === LEVEL 3: MEDIUM (SHORT EVERYDAY PHRASES + 1 GENTLE Q&A) ===
+  // === TIER 3: MEDIUM (SHORT EVERYDAY PHRASES -> FIRST Q&A -> 2x Q&A AT ROUND 4) ===
+  // Round 1 (9 Q): 3x Choice -> 1x Match -> 3x Tap -> 1x Speak -> 1x Q&A
+  // Round 2 (10 Q): 2x Choice -> 1x Match -> 4x Tap -> 2x Speak -> 1x Q&A
+  // Round 3 (10 Q): 2x Choice -> 1x Match -> 4x Tap -> 2x Speak -> 1x Q&A
+  // Round 4 (10 Q): 1x Choice -> 1x Match -> 4x Tap -> 2x Speak -> 2x Q&A
   if (diff === 'medium') {
-    const startIdx = roundNumber === 1 ? 0 : roundNumber === 2 ? 4 : roundNumber === 3 ? 6 : 8;
-    const a = p(startIdx);
-    const b = p(startIdx + 1);
-    const c = p(startIdx + 2);
-    const d = p(startIdx + 3);
-    return [
-      makeListenChoice(a, 0),
-      makeListenTap(a, 1),
-      makeSpeakRepeat(a, 2),
-      makeListenChoice(b, 3),
-      makeListenTap(b, 4),
-      makeMatchPairs(5, [a, b, c, d]),
-      makeListenChoice(c, 6),
-      makeDialogueQA(7, roundNumber - 1),
-      makeSpeakRepeat(b, 8),
-      makeListenTap(d, 9),
-    ];
+    if (roundNumber === 1) {
+      return buildStaircase({
+        phase1Choices: [f0, f1, f2],
+        phase2Pairs: [f0, f1, f2, f3],
+        phase3Taps: [f0, f1, f3],
+        phase4Speaks: [f0],
+        phase4Dialogues: [0],
+      });
+    }
+    if (roundNumber === 2) {
+      return buildStaircase({
+        phase1Choices: [f0, f1],
+        phase2Pairs: [f0, f1, r0, r1],
+        phase3Taps: [f0, f1, r0, r1],
+        phase4Speaks: [f0, f1],
+        phase4Dialogues: [1],
+      });
+    }
+    if (roundNumber === 3) {
+      return buildStaircase({
+        phase1Choices: [f0, f1],
+        phase2Pairs: [f0, f1, r0, r2],
+        phase3Taps: [f0, f1, r1, r2],
+        phase4Speaks: [f0, f1],
+        phase4Dialogues: [2],
+      });
+    }
+    return buildStaircase({
+      phase1Choices: [f0],
+      phase2Pairs: [f0, f1, r1, r3],
+      phase3Taps: [f0, f1, r2, r3],
+      phase4Speaks: [f0, f1],
+      phase4Dialogues: [1, 3],
+    });
   }
 
-  // === LEVEL 4: HARD / REAL TALK (FULL SENTENCES + 2 REAL WORD-TILE Q&A DIALOGUES!) ===
+  // === TIER 4: HARD / REAL TALK / REVIEW / SKIP EXAM (STRICT 4-PHASE ASCENDING FLOW!) ===
+  // Warm up with Choice -> Lock in Match -> Build with Listen-Tap -> Speak -> 2x Boss Q&A at the VERY END!
   if (roundNumber === 1) {
-    return [
-      makeListenChoice(p(0), 0),
-      makeListenTap(p(0), 1),
-      makeDialogueQA(2, 0),
-      makeSpeakRepeat(p(0), 3),
-      makeListenChoice(p(1), 4),
-      makeListenTap(p(1), 5),
-      makeListenChoice(p(2), 6),
-      makeMatchPairs(7, [p(0), p(1), p(2), p(3)]),
-      makeDialogueQA(8, 1),
-      makeSpeakRepeat(p(3), 9),
-    ];
+    return buildStaircase({
+      phase1Choices: [f0, f1],
+      phase2Pairs: [f0, f1, f2, f3],
+      phase3Taps: [f0, f1, f2],
+      phase4Speaks: [f0, f3],
+      phase4Dialogues: [0, 1],
+    });
   }
-
   if (roundNumber === 2) {
-    return [
-      makeListenChoice(p(4), 0),
-      makeListenTap(p(4), 1),
-      makeSpeakRepeat(p(0), 2),
-      makeDialogueQA(3, 1),
-      makeListenChoice(p(5), 4),
-      makeListenTap(p(5), 5),
-      makeMatchPairs(6, [p(4), p(5), p(1), p(2)]),
-      makeSpeakRepeat(p(4), 7),
-      makeDialogueQA(8, 2),
-      makeListenTap(p(1), 9),
-    ];
+    return buildStaircase({
+      phase1Choices: [f0, f1],
+      phase2Pairs: [f0, f1, r0, r1],
+      phase3Taps: [f0, f1, r0],
+      phase4Speaks: [f0, r1],
+      phase4Dialogues: [1, 2],
+    });
   }
-
   if (roundNumber === 3) {
-    return [
-      makeListenChoice(p(6), 0),
-      makeListenTap(p(6), 1),
-      makeDialogueQA(2, 2),
-      makeListenChoice(p(7), 3),
-      makeListenTap(p(7), 4),
-      makeMatchPairs(5, [p(6), p(7), p(0), p(5)]),
-      makeSpeakRepeat(p(6), 6),
-      makeListenTap(p(2), 7),
-      makeDialogueQA(8, 3),
-      makeListenTap(p(5), 9),
-    ];
+    return buildStaircase({
+      phase1Choices: [f0],
+      phase2Pairs: [f0, f1, r0, r2],
+      phase3Taps: [f0, f1, r1, r2],
+      phase4Speaks: [f0, f1],
+      phase4Dialogues: [2, 3],
+    });
   }
-
-  // Round 4+ / Skip Exam: All 8–10 words + 2 real Q&A dialogues!
-  return [
-    makeListenChoice(p(8), 0),
-    makeListenTap(p(8), 1),
-    makeDialogueQA(2, 0),
-    makeListenChoice(p(9), 3),
-    makeListenTap(p(9), 4),
-    makeMatchPairs(5, [p(8), p(9), p(4), p(7)]),
-    makeSpeakRepeat(p(8), 6),
-    makeListenTap(p(3), 7),
-    makeDialogueQA(8, 2),
-    makeListenTap(p(0), 9),
-  ];
+  return buildStaircase({
+    phase1Choices: [f0],
+    phase2Pairs: [f0, f1, r1, r3],
+    phase3Taps: [f0, f1, r2, r3],
+    phase4Speaks: [f0, f1],
+    phase4Dialogues: [0, 2],
+  });
 }

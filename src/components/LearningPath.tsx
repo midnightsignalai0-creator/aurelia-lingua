@@ -144,16 +144,38 @@ export const LearningPath: React.FC = () => {
 
   const difficultyBadgeFor = (diff?: LessonDefinition['difficulty']) => {
     if (diff === 'starter') {
-      return { text: t(ui, 'diffStarter'), cls: 'border-[#375D4B]/30 bg-[#EEF5F1] text-[#102B1E]' };
+      return { text: t(ui, 'diffStarter'), level: 1, cls: 'border-[#375D4B]/30 bg-[#EEF5F1] text-[#102B1E]' };
     }
     if (diff === 'easy') {
-      return { text: t(ui, 'diffEasy'), cls: 'border-[#D7C8A5] bg-[#FFFDF7] text-[#375D4B]' };
+      return { text: t(ui, 'diffEasy'), level: 2, cls: 'border-[#D7C8A5] bg-[#FFFDF7] text-[#375D4B]' };
     }
     if (diff === 'medium') {
-      return { text: t(ui, 'diffMedium'), cls: 'border-[#B1975C]/50 bg-[#FAF5E8] text-[#102B1E]' };
+      return { text: t(ui, 'diffMedium'), level: 3, cls: 'border-[#B1975C]/50 bg-[#FAF5E8] text-[#102B1E]' };
     }
-    return { text: t(ui, 'diffHard'), cls: 'border-[#102B1E]/25 bg-[#102B1E] text-[#F5D996]' };
+    return { text: t(ui, 'diffHard'), level: 4, cls: 'border-[#102B1E]/25 bg-[#102B1E] text-[#F5D996]' };
   };
+
+  const renderDifficultyBars = (level: number, dark = false) => (
+    <span className="inline-flex items-end gap-[2px]" aria-hidden="true">
+      {[1, 2, 3, 4].map((step) => (
+        <span
+          key={step}
+          className={`w-[2.5px] rounded-xs ${
+            step <= level
+              ? dark
+                ? 'bg-[#F5D996]'
+                : level === 4
+                  ? 'bg-[#B1975C]'
+                  : 'bg-[#102B1E]'
+              : dark
+                ? 'bg-white/25'
+                : 'bg-[#D7C8A5]/50'
+          }`}
+          style={{ height: `${4 + step * 2}px` }}
+        />
+      ))}
+    </span>
+  );
 
   const nextActiveLessonId = useMemo(() => {
     for (const l of unitLessons) {
@@ -590,8 +612,9 @@ export const LearningPath: React.FC = () => {
                         {(() => {
                           const b = difficultyBadgeFor(unitLessons[0]?.difficulty);
                           return (
-                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${b.cls}`}>
-                              {b.text}
+                            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold ${b.cls}`}>
+                              {renderDifficultyBars(b.level, b.level === 4)}
+                              <span>{b.text}</span>
                             </span>
                           );
                         })()}
@@ -604,6 +627,9 @@ export const LearningPath: React.FC = () => {
                         <strong>
                           {unitLessons.length} {ui === 'th' ? 'บทเรียนในยูนิตนี้' : 'Lessons in this Unit'}
                         </strong>
+                      </p>
+                      <p className="mt-1 text-[11px] font-medium text-[#B1975C]">
+                        {t(ui, 'unitStaircaseHint')}
                       </p>
                     </div>
                     <div className="text-right">
@@ -787,7 +813,7 @@ export const LearningPath: React.FC = () => {
                             </span>
                           </button>
 
-                          <div className="mt-2.5 max-w-[180px] text-center">
+                          <div className="mt-2.5 flex max-w-[190px] flex-col items-center text-center">
                             <div
                               className={`text-xs font-bold ${
                                 unlocked ? 'text-[#102B1E]' : 'text-[#8C9890]'
@@ -795,6 +821,21 @@ export const LearningPath: React.FC = () => {
                             >
                               {lesson.order}. {ui === 'th' ? lesson.titleTh : lesson.titleEn}
                             </div>
+                            {(() => {
+                              const db = difficultyBadgeFor(lesson.difficulty);
+                              return (
+                                <span
+                                  className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold ${
+                                    unlocked
+                                      ? db.cls
+                                      : 'border-[#E8E5D8] bg-[#F5F4EE] text-[#9AA69E]'
+                                  }`}
+                                >
+                                  {renderDifficultyBars(db.level, unlocked && db.level === 4)}
+                                  <span>{db.text}</span>
+                                </span>
+                              );
+                            })()}
                           </div>
 
                           {/* Expandable Lesson Launch Card showing Progressive Vocabulary Growth */}
@@ -823,8 +864,9 @@ export const LearningPath: React.FC = () => {
                                     {(() => {
                                       const db = difficultyBadgeFor(lesson.difficulty);
                                       return (
-                                        <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold normal-case tracking-normal ${db.cls}`}>
-                                          {db.text}
+                                        <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold normal-case tracking-normal ${db.cls}`}>
+                                          {renderDifficultyBars(db.level, db.level === 4)}
+                                          <span>{db.text}</span>
                                         </span>
                                       );
                                     })()}

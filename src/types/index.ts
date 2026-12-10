@@ -190,6 +190,8 @@ export interface DialogueQAItem {
 export interface ExerciseItem {
   id: string;
   type: ExerciseType;
+  /** Progressive phase within a lesson: 1=Recognize, 2=Match, 3=Listen&Build, 4=Speak&Q&A */
+  phase?: 1 | 2 | 3 | 4;
   phrase: PhraseItem;
   sentenceKind?: SentenceKind;
   dialogue?: DialogueQAItem;

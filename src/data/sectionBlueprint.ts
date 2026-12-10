@@ -149,7 +149,7 @@ export const TWENTY_UNIT_THEMES: UnitThemeTemplate[] = [
     titleEn: 'Warm Salutations', titleTh: 'คำทักทายแรกพบ',
     descriptionEn: 'Essential openings and warm welcomes', descriptionTh: 'คำทักทายพื้นฐานและการเปิดบทสนทนา',
     seeds: [
-      ['Hello', 'สวัสดี'], ['Thank you', 'ขอบคุณ'], ['Yes', 'ใช่'], ['No', 'ไม่'],
+      ['Yes', 'ใช่'], ['No', 'ไม่'], ['Hello', 'สวัสดี'], ['Thank you', 'ขอบคุณ'],
       ['Good morning', 'อรุณสวัสดิ์'], ['Good evening', 'สวัสดีตอนเย็น'],
       ['How are you', 'คุณสบายดีไหม'], ['Nice to meet you', 'ยินดีที่ได้รู้จัก'],
       ['See you soon', 'แล้วพบกันใหม่เร็วๆ นี้'], ['Have a nice day', 'ขอให้มีวันที่ดี'],
@@ -365,3 +365,551 @@ export const TWENTY_UNIT_THEMES: UnitThemeTemplate[] = [
     ],
   },
 ];
+
+type SeedPair = [en: string, th: string];
+
+/**
+ * CEFR-scaled phrase packs for Sections 2..10 (A1+ -> C2) so higher sections genuinely
+ * step up in grammar, naturalness, and sentence richness instead of recycling A1 single words!
+ * Every 10-item pack is strictly ordered from shortest/easiest [0..3] -> mid [4..7] -> richest [8..9].
+ */
+const SECTION_CEFR_PACKS: Record<number, SeedPair[][]> = {
+  // Section 2 — A1+ Everyday Routines & Home (2 words -> 6-word daily sentences)
+  2: [
+    [
+      ['Wake up', 'ตื่นนอน'],
+      ['At home', 'ที่บ้าน'],
+      ['Every morning', 'ทุกเช้า'],
+      ['Quick breakfast', 'มื้อเช้าแบบเร่งด่วน'],
+      ['I wake up early', 'ฉันตื่นนอนแต่เช้า'],
+      ['Make warm coffee', 'ชงกาแฟอุ่นๆ'],
+      ['I brush my teeth now', 'ตอนนี้ฉันแปรงฟัน'],
+      ['We eat breakfast together', 'เรากินมื้อเช้าด้วยกัน'],
+      ['I leave home at eight', 'ฉันออกจากบ้านตอนแปดโมง'],
+      ['My morning routine feels calm', 'กิจวัตรตอนเช้าของฉันสงบดีมาก'],
+    ],
+    [
+      ['Clean room', 'ห้องสะอาด'],
+      ['Quiet desk', 'โต๊ะทำงานเงียบสงบ'],
+      ['Fresh air', 'อากาศบริสุทธิ์'],
+      ['After work', 'หลังเลิกงาน'],
+      ['Cook dinner tonight', 'ทำมื้อเย็นคืนนี้'],
+      ['Wash the dishes', 'ล้างจานให้เรียบร้อย'],
+      ['Please close the window', 'ช่วยปิดหน้าต่างหน่อยนะ'],
+      ['I read before bedtime', 'ฉันอ่านหนังสือก่อนนอน'],
+      ['Our home feels very cozy', 'บ้านของเรารู้สึกอบอุ่นมาก'],
+      ['Let us tidy the kitchen together', 'มาช่วยกันเก็บครัวให้เรียบร้อยกันเถอะ'],
+    ],
+    [
+      ['Free time', 'เวลาว่าง'],
+      ['This weekend', 'สุดสัปดาห์นี้'],
+      ['Short walk', 'เดินเล่นสั้นๆ'],
+      ['Good habit', 'นิสัยที่ดี'],
+      ['Call my mother', 'โทรหาคุณแม่'],
+      ['Visit old friends', 'ไปเยี่ยมเพื่อนเก่า'],
+      ['I study every evening', 'ฉันทบทวนบทเรียนทุกเย็น'],
+      ['We walk in the park', 'เราเดินเล่นในสวนสาธารณะ'],
+      ['Sunday morning is my favorite time', 'เช้าวันอาทิตย์คือช่วงเวลาโปรดของฉัน'],
+      ['Small daily habits bring steady progress', 'นิสัยเล็กๆ ทุกวันสร้างความก้าวหน้าอย่างมั่นคง'],
+    ],
+    [
+      ['Cloudy sky', 'ท้องฟ้ามีเมฆ'],
+      ['Cool breeze', 'ลมเย็นสบาย'],
+      ['Warm coat', 'เสื้อโค้ตอุ่นๆ'],
+      ['Rainy afternoon', 'บ่ายที่ฝนตก'],
+      ['Bring an umbrella', 'พกร่มไปด้วยนะ'],
+      ['Check the forecast', 'เช็กพยากรณ์อากาศ'],
+      ['Today feels cooler than yesterday', 'วันนี้อากาศเย็นกว่าเมื่อวาน'],
+      ['The rain stopped ten minutes ago', 'ฝนเพิ่งหยุดตกไปสิบนาทีที่แล้ว'],
+      ['Let us stay inside and drink tea', 'อยู่ข้างในบ้านแล้วจิบชากันดีกว่า'],
+      ['Autumn evenings are peaceful and crisp', 'ยามเย็นฤดูใบไม้ร่วงเงียบสงบและสดชื่นมาก'],
+    ],
+  ],
+
+  // Section 3 — A2 Dining, Cafés & Shopping (2-3 words -> polite service requests)
+  3: [
+    [
+      ['Table for two', 'โต๊ะสำหรับสองท่าน'],
+      ['Iced latte', 'ลาเต้เย็น'],
+      ['Oat milk', 'นมข้าวโอ๊ต'],
+      ['House special', 'เมนูพิเศษของร้าน'],
+      ['Less sweet please', 'ขอหวานน้อยนะครับ'],
+      ['With extra ice', 'ขอน้ำแข็งเพิ่มหน่อย'],
+      ['Could we sit near the window', 'ขอเรานั่งริมหน้าต่างได้ไหม'],
+      ['What pastry is fresh today', 'วันนี้ขนมอบชิ้นไหนเพิ่งอบใหม่ครับ'],
+      ['I would like one iced matcha latte', 'ฉันขอชาเขียวมัทฉะลาเต้เย็นหนึ่งแก้ว'],
+      ['Everything on this menu looks delicious', 'ทุกเมนูในเล่มนี้ดูน่าทานไปหมดเลย'],
+    ],
+    [
+      ['Medium size', 'ไซซ์กลาง'],
+      ['Soft cotton', 'ผ้าฝ้ายเนื้อนุ่ม'],
+      ['Fitting room', 'ห้องลองเสื้อ'],
+      ['Receipt please', 'ขอใบเสร็จด้วยครับ'],
+      ['Is there a smaller size', 'มีไซซ์ที่เล็กกว่านี้ไหม'],
+      ['Do you have another color', 'มีสีอื่นให้เลือกอีกไหมครับ'],
+      ['Can I try this jacket on', 'ขอลองสวมแจ็กเก็ตตัวนี้ได้ไหม'],
+      ['This fabric feels very light and soft', 'ผ้าผืนนี้สัมผัสบางเบาและนุ่มมาก'],
+      ['Could you wrap this as a gift', 'ช่วยห่อชิ้นนี้เป็นของขวัญให้หน่อยได้ไหม'],
+      ['I prefer simple designs that last long', 'ฉันชอบดีไซน์เรียบง่ายที่ใช้งานได้นาน'],
+    ],
+    [
+      ['Local market', 'ตลาดท้องถิ่น'],
+      ['Fresh fruit', 'ผลไม้สด'],
+      ['Fair price', 'ราคายุติธรรม'],
+      ['Paper bag', 'ถุงกระดาษ'],
+      ['How fresh is this', 'อันนี้สดใหม่แค่ไหนครับ'],
+      ['Are these seasonal mangoes', 'มะม่วงพวกนี้เป็นผลไม้ตามฤดูกาลไหม'],
+      ['Can I pay by contactless card', 'ฉันแตะจ่ายด้วยบัตรได้ไหมครับ'],
+      ['Two hundred grams of strawberries please', 'ขอสตรอว์เบอร์รีสองร้อยกรัมครับ'],
+      ['Thank you for choosing the ripest ones', 'ขอบคุณที่ช่วยเลือกลูกที่สุกกำลังดีให้ครับ'],
+      ['Shopping at morning markets is always lively', 'เดินซื้อของที่ตลาดเช้ามีชีวิตชีวาเสมอ'],
+    ],
+    [
+      ['No peanuts', 'ไม่ใส่ถั่วลิสง'],
+      ['Vegetarian dish', 'อาหารมังสวิรัติ'],
+      ['Sparkling water', 'น้ำแร่มีฟอง'],
+      ['Split the bill', 'หารค่าอาหาร'],
+      ['Is this dish very spicy', 'อาหารจานนี้เผ็ดมากไหมครับ'],
+      ['Could we order two more plates', 'ขอสั่งเพิ่มอีกสองจานได้ไหม'],
+      ['Please bring the sauces on the side', 'กรุณาแยกน้ำจิ้มใส่ถ้วยมาให้ด้วยนะครับ'],
+      ['This soup tastes rich and comforting', 'ซุปถ้วยนี้รสชาติกลมกล่อมและอุ่นท้องมาก'],
+      ['Could we pay separately by card please', 'ขอพวกเราแยกจ่ายด้วยบัตรได้ไหมครับ'],
+      ['Compliments to the chef for this wonderful meal', 'ฝากชมเชฟด้วยนะครับ มื้อนี้ยอดเยี่ยมมาก'],
+    ],
+  ],
+
+  // Section 4 — A2+ Grand Voyage & Navigation
+  4: [
+    [
+      ['Boarding pass', 'บัตรขึ้นเครื่อง'],
+      ['Window seat', 'ที่นั่งริมหน้าต่าง'],
+      ['Gate twelve', 'ประตูทางออกสิบสอง'],
+      ['Carry-on bag', 'กระเป๋าถือขึ้นเครื่อง'],
+      ['Check in online', 'เช็กอินออนไลน์'],
+      ['Where is baggage claim', 'สายพานรับกระเป๋าอยู่ตรงไหนครับ'],
+      ['Is this flight departing on time', 'เที่ยวบินนี้ออกตรงเวลาใช่ไหมครับ'],
+      ['Could I change to an aisle seat', 'ขอเปลี่ยนเป็นที่นั่งริมทางเดินได้ไหม'],
+      ['Please keep your passport ready at customs', 'กรุณาเตรียมหนังสือเดินทางให้พร้อมที่ด่านศุลกากร'],
+      ['Our connecting flight leaves in two hours', 'เที่ยวบินต่อเครื่องของเราจะออกในอีกสองชั่วโมง'],
+    ],
+    [
+      ['Express train', 'รถไฟด่วน'],
+      ['Return ticket', 'ตั๋วไป-กลับ'],
+      ['Platform four', 'ชานชาลาที่สี่'],
+      ['Next transfer', 'จุดเปลี่ยนขบวนถัดไป'],
+      ['Which line goes downtown', 'สายไหนวิ่งเข้าสู่ใจกลางเมืองครับ'],
+      ['How long is the train ride', 'นั่งรถไฟใช้เวลานานแค่ไหนครับ'],
+      ['Does this train stop at central station', 'รถไฟขบวนนี้จอดที่สถานีกลางไหม'],
+      ['Excuse me is this seat taken', 'ขอโทษครับ ที่นั่งตรงนี้มีคนนั่งหรือยัง'],
+      ['Get off at the third stop ahead', 'ลงที่ป้ายที่สามข้างหน้าได้เลยครับ'],
+      ['Taking the morning express saves an hour', 'นั่งรถไฟด่วนตอนเช้าช่วยประหยัดเวลาได้หนึ่งชั่วโมง'],
+    ],
+    [
+      ['Early check-in', 'เช็กอินก่อนเวลา'],
+      ['Late checkout', 'เช็กเอาต์ล่าช้า'],
+      ['City view', 'วิวเมือง'],
+      ['Extra pillow', 'หมอนเสริม'],
+      ['Can you hold our luggage', 'ฝากกระเป๋าเดินทางไว้ก่อนได้ไหมครับ'],
+      ['What time does breakfast start', 'อาหารเช้าเริ่มเสิร์ฟกี่โมงครับ'],
+      ['Could we request a quiet higher floor', 'ขอห้องชั้นสูงที่เงียบสงบได้ไหมครับ'],
+      ['The air conditioner is not cooling properly', 'เครื่องปรับอากาศในห้องไม่ค่อยเย็นครับ'],
+      ['Could the concierge call us a taxi', 'รบกวนพนักงานช่วยเรียกแท็กซี่ให้หน่อยได้ไหม'],
+      ['We truly enjoyed our peaceful stay here', 'พวกเราประทับใจการเข้าพักอันแสนสงบที่นี่มาก'],
+    ],
+    [
+      ['Old town', 'ย่านเมืองเก่า'],
+      ['Walking map', 'แผนที่เดินเที่ยว'],
+      ['Hidden alley', 'ตรอกลับน่าเดิน'],
+      ['Sunset viewpoint', 'จุดชมพระอาทิตย์ตก'],
+      ['How far is the museum', 'พิพิธภัณฑ์อยู่ไกลจากที่นี่ไหมครับ'],
+      ['Turn left after the bridge', 'ข้ามสะพานแล้วเลี้ยวซ้ายได้เลย'],
+      ['Is it safe to walk here tonight', 'เดินแถวนี้ตอนกลางคืนปลอดภัยไหมครับ'],
+      ['Could you take a photo of us', 'รบกวนช่วยถ่ายรูปให้พวกเราหน่อยได้ไหม'],
+      ['This neighborhood looks charming in golden light', 'ย่านนี้ดูมีเสน่ห์มากยามแสงแดดสีทองสาดส่อง'],
+      ['Getting slightly lost helps you discover local gems', 'การหลงทางเล็กน้อยช่วยให้เราค้นพบร้านลับท้องถิ่น'],
+    ],
+  ],
+
+  // Section 5 — B1 Social Life & Storytelling
+  5: [
+    [
+      ['First impression', 'ความประทับใจแรก'],
+      ['Warm welcome', 'การต้อนรับอันอบอุ่น'],
+      ['Shared interest', 'ความสนใจร่วมกัน'],
+      ['Long story', 'เรื่องราวอันยาวนาน'],
+      ['How have you been lately', 'ช่วงนี้คุณเป็นอย่างไรบ้าง'],
+      ['It has been ages since then', 'ไม่ได้เจอกันนานมากตั้งแต่ตอนนั้น'],
+      ['I was pleasantly surprised by how kind they were', 'ฉันประทับใจมากที่พวกเขาใจดีขนาดนี้'],
+      ['We stayed up talking until midnight', 'พวกเรานั่งคุยกันจนถึงเที่ยงคืนเลย'],
+      ['Meeting people from different cultures broadens my view', 'การได้รู้จักคนต่างวัฒนธรรมช่วยเปิดมุมมองของฉัน'],
+      ['That unexpected trip became my favorite memory of all', 'ทริปที่ไม่ได้วางแผนนั้นกลายเป็นความทรงจำที่ฉันรักที่สุด'],
+    ],
+    [
+      ['Honest advice', 'คำแนะนำอย่างจริงใจ'],
+      ['Kind gesture', 'น้ำใจอันงดงาม'],
+      ['Close bond', 'ความผูกพันแน่นแฟ้น'],
+      ['Mutual respect', 'ความเคารพซึ่งกันและกัน'],
+      ['Thank you for listening to me', 'ขอบคุณที่รับฟังฉันนะ'],
+      ['I completely understand how you feel', 'ฉันเข้าใจความรู้สึกของคุณอย่างถ่องแท้'],
+      ['Whenever you need help just give me a call', 'เมื่อไหร่ที่ต้องการความช่วยเหลือ โทรหาฉันได้เสมอ'],
+      ['We should catch up over coffee next week', 'สัปดาห์หน้าเรานัดจิบกาแฟอัปเดตชีวิตกันเถอะ'],
+      ['True friends celebrate your wins without hesitation', 'เพื่อนแท้จะร่วมยินดีกับความสำเร็จของคุณอย่างเต็มใจ'],
+      ['Even a short conversation can brighten an entire week', 'แม้บทสนทนาสั้นๆ ก็ช่วยทำให้ทั้งสัปดาห์สดใสขึ้นได้'],
+    ],
+    [
+      ['Weekend plan', 'แผนวันหยุด'],
+      ['Live concert', 'คอนเสิร์ตสด'],
+      ['Board games', 'บอร์ดเกม'],
+      ['Fun surprise', 'เซอร์ไพรส์สุดสนุก'],
+      ['Are you free this Saturday evening', 'เย็นวันเสาร์นี้คุณว่างไหม'],
+      ['Count me in for the dinner', 'นับฉันไปด้วยสำหรับมื้อค่ำนี้นะ'],
+      ['Let me double check my calendar first', 'ขอฉันเช็กตารางนัดในปฏิทินก่อนนะ'],
+      ['We decided to try a new neighborhood café', 'พวกเราตัดสินใจไปลองคาเฟ่เปิดใหม่แถวบ้าน'],
+      ['If the weather stays clear we can picnic outside', 'ถ้าอากาศยังปลอดโปร่ง เราออกไปปิกนิกข้างนอกกันได้'],
+      ['Spending unhurried time together matters more than fancy plans', 'การใช้เวลาอย่างไม่เร่งรีบด้วยกันสำคัญกว่าแผนหรูหรา'],
+    ],
+    [
+      ['Turning point', 'จุดเปลี่ยนสำคัญ'],
+      ['Valuable lesson', 'บทเรียนล้ำค่า'],
+      ['Bold decision', 'การตัดสินใจครั้งกล้าหาญ'],
+      ['Fresh start', 'การเริ่มต้นใหม่'],
+      ['Looking back I am glad I tried', 'มองย้อนกลับไป ฉันดีใจที่ได้ลองทำ'],
+      ['At first I felt nervous about moving abroad', 'ตอนแรกฉันรู้สึกกังวลกับการย้ายไปอยู่ต่างประเทศ'],
+      ['Step by step everything began to feel familiar', 'ทีละก้าว ทุกอย่างก็เริ่มคุ้นเคยมากขึ้นเรื่อยๆ'],
+      ['Every mistake taught me something genuinely useful', 'ทุกความผิดพลาดสอนบทเรียนที่มีประโยชน์จริงๆ ให้ฉัน'],
+      ['I never imagined I would speak another language fluently', 'ฉันไม่เคยคิดเลยว่าจะพูดอีกภาษาหนึ่งได้คล่องขนาดนี้'],
+      ['Sharing our stories reminds us how much we have in common', 'การเล่าเรื่องราวของกันและกันย้ำเตือนว่าเรามีอะไรคล้ายกันมาก'],
+    ],
+  ],
+
+  // Section 6 — B1+ Work, Business & Finance
+  6: [
+    [
+      ['Project scope', 'ขอบเขตโปรเจกต์'],
+      ['Clear timeline', 'กรอบเวลาที่ชัดเจน'],
+      ['Daily standup', 'ประชุมอัปเดตสั้นประจำวัน'],
+      ['Key milestone', 'หมุดหมายสำคัญ'],
+      ['Let us align on priorities', 'เรามาจัดลำดับความสำคัญให้ตรงกันเถอะ'],
+      ['Could you share the latest deck', 'รบกวนส่งสไลด์เวอร์ชันล่าสุดให้หน่อยได้ไหม'],
+      ['We are slightly ahead of our quarterly schedule', 'ตอนนี้เราคืบหน้าเร็วกว่าแผนไตรมาสเล็กน้อย'],
+      ['Let us confirm the deadline before Friday afternoon', 'มายืนยันกำหนดส่งงานกันก่อนบ่ายวันศุกร์นะครับ'],
+      ['Clear communication prevents most delays in cross-team projects', 'การสื่อสารที่ชัดเจนช่วยป้องกันความล่าช้าในงานข้ามทีมได้มาก'],
+      ['Thank you everyone for preparing such thoughtful updates today', 'ขอบคุณทุกคนที่เตรียมข้อมูลอัปเดตมาอย่างรอบคอบในวันนี้'],
+    ],
+    [
+      ['Client feedback', 'ข้อเสนอแนะจากลูกค้า'],
+      ['Smart solution', 'ทางออกที่ชาญฉลาด'],
+      ['Next steps', 'ขั้นตอนถัดไป'],
+      ['Action items', 'รายการสิ่งที่ต้องดำเนินการ'],
+      ['I appreciate your constructive feedback', 'ฉันขอบคุณสำหรับข้อเสนอแนะที่สร้างสรรค์ครับ'],
+      ['Could we schedule a quick follow-up call', 'ขอนัดโทรติดตามงานสั้นๆ ได้ไหมครับ'],
+      ['Let me summarize the three points we agreed upon', 'ขอฉันสรุปประเด็นหลักสามข้อที่เราเห็นพ้องกันนะครับ'],
+      ['This approach keeps both quality and speed balanced', 'แนวทางนี้ช่วยรักษาสมดุลทั้งคุณภาพและความรวดเร็ว'],
+      ['Please let me know if any section needs revision', 'หากส่วนใดต้องปรับแก้ แจ้งฉันได้ทันทีเลยครับ'],
+      ['Building lasting client trust depends on delivering consistent value', 'การสร้างความไว้วางใจระยะยาวกับลูกค้าขึ้นอยู่กับการส่งมอบคุณค่าสม่ำเสมอ'],
+    ],
+    [
+      ['Monthly budget', 'งบประมาณรายเดือน'],
+      ['Long-term savings', 'เงินออมระยะยาว'],
+      ['Smart investment', 'การลงทุนอย่างชาญฉลาด'],
+      ['Exchange rate', 'อัตราแลกเปลี่ยน'],
+      ['Track your expenses weekly', 'จดบันทึกรายจ่ายทุกสัปดาห์'],
+      ['Compare total costs before signing', 'เปรียบเทียบต้นทุนรวมก่อนเซ็นสัญญา'],
+      ['We reduced operating costs without lowering product quality', 'เราลดต้นทุนการดำเนินงานโดยไม่ลดคุณภาพสินค้า'],
+      ['Setting an emergency fund brings real peace of mind', 'การมีเงินสำรองฉุกเฉินช่วยสร้างความสบายใจอย่างแท้จริง'],
+      ['Could you send the itemized invoice by tomorrow morning', 'รบกวนส่งใบแจ้งหนี้แบบแจกแจงรายการภายในพรุ่งนี้เช้าได้ไหม'],
+      ['Sustainable financial growth comes from patience and disciplined choices', 'การเติบโตทางการเงินอย่างยั่งยืนเกิดจากความอดทนและวินัยในการตัดสินใจ'],
+    ],
+    [
+      ['Career growth', 'ความก้าวหน้าในสายอาชีพ'],
+      ['Strong portfolio', 'แฟ้มผลงานที่โดดเด่น'],
+      ['Team leadership', 'ภาวะผู้นำทีม'],
+      ['Problem solving', 'การแก้ปัญหาอย่างเป็นระบบ'],
+      ['What excites you about this role', 'อะไรในตำแหน่งนี้ที่ทำให้คุณรู้สึกตื่นเต้น'],
+      ['I thrive in collaborative and fast-paced teams', 'ฉันทำงานได้ดีในทีมที่ร่วมมือกันและเคลื่อนไหวไว'],
+      ['In my previous role I led a five-person launch', 'ในตำแหน่งก่อนหน้า ฉันนำทีมห้าคนเปิดตัวโปรเจกต์ใหม่'],
+      ['I enjoy turning complex user problems into simple tools', 'ฉันชอบเปลี่ยนปัญหาซับซ้อนของผู้ใช้ให้กลายเป็นเครื่องมือที่ใช้ง่าย'],
+      ['How does your team measure success during the first quarter', 'ทีมของคุณวัดผลความสำเร็จในช่วงไตรมาสแรกอย่างไรครับ'],
+      ['Continuous learning keeps every career resilient and inspiring', 'การเรียนรู้อย่างต่อเนื่องทำให้อาชีพการงานมั่นคงและเต็มไปด้วยแรงบันดาลใจ'],
+    ],
+  ],
+
+  // Section 7 — B2 Health, Wellness & Nature
+  7: [
+    [
+      ['Mindful breathing', 'การหายใจอย่างมีสติ'],
+      ['Deep sleep', 'การนอนหลับลึก'],
+      ['Balanced nutrition', 'โภชนาการที่สมดุล'],
+      ['Daily hydration', 'การดื่มน้ำให้เพียงพอทุกวัน'],
+      ['Stretching relieves shoulder tension quickly', 'การยืดเหยียดช่วยคลายอาการตึงไหล่ได้อย่างรวดเร็ว'],
+      ['Consistent rest improves both focus and mood', 'การพักผ่อนอย่างสม่ำเสมอช่วยพัฒนาทั้งสมาธิและอารมณ์'],
+      ['Although work gets busy I protect my evening walk', 'แม้ว่างานจะยุ่งแค่ไหน ฉันก็ยังรักษาเวลาเดินเล่นตอนเย็นไว้'],
+      ['Drinking enough water keeps energy steady throughout the afternoon', 'การดื่มน้ำให้เพียงพอช่วยให้พลังงานคงที่ตลอดช่วงบ่าย'],
+      ['Listening to your body early prevents burnout before it starts', 'การฟังสัญญาณร่างกายตั้งแต่เนิ่นๆ ช่วยป้องกันภาวะหมดไฟได้'],
+      ['Well-being is not perfection but a gentle rhythm you sustain daily', 'สุขภาวะที่ดีไม่ใช่ความสมบูรณ์แบบ แต่คือจังหวะชีวิตที่อ่อนโยนและทำได้ทุกวัน'],
+    ],
+    [
+      ['Clinic appointment', 'นัดหมายคลินิก'],
+      ['Mild symptoms', 'อาการไม่รุนแรง'],
+      ['Herbal remedy', 'สมุนไพรบำบัด'],
+      ['Health checkup', 'ตรวจสุขภาพประจำปี'],
+      ['I have had a slight headache since morning', 'ฉันปวดศีรษะเล็กน้อยตั้งแต่เมื่อเช้าแล้วครับ'],
+      ['How often should I take this medicine', 'ฉันควรรับประทานยานี้บ่อยแค่ไหนครับ'],
+      ['Please let the doctor know about any allergies', 'กรุณาแจ้งแพทย์ให้ทราบหากมีประวัติแพ้ยาหรืออาหาร'],
+      ['Preventive checkups help catch small issues far earlier', 'การตรวจสุขภาพเชิงป้องกันช่วยให้พบปัญหาเล็กๆ ได้เร็วขึ้นมาก'],
+      ['After three days of proper rest I feel completely recovered', 'หลังจากพักผ่อนอย่างเต็มที่สามวัน ฉันรู้สึกหายดีเป็นปกติแล้ว'],
+      ['Accessible healthcare empowers communities to live longer and healthier lives', 'การดูแลสุขภาพที่เข้าถึงได้ช่วยให้ชุมชนมีอายุยืนยาวและแข็งแรงยิ่งขึ้น'],
+    ],
+    [
+      ['Clean energy', 'พลังงานสะอาด'],
+      ['Forest trail', 'เส้นทางเดินป่า'],
+      ['Zero waste', 'ลดขยะให้เป็นศูนย์'],
+      ['Botanical garden', 'สวนพฤกษศาสตร์'],
+      ['Bringing a reusable bottle cuts plastic waste effortlessly', 'การพกขวดน้ำใช้ซ้ำช่วยลดขยะพลาสติกได้อย่างง่ายดาย'],
+      ['Sunlight filtering through tall pines calms a restless mind', 'แสงแดดที่ลอดผ่านยอดสนสูงช่วยทำให้จิตใจที่ว้าวุ่นสงบลง'],
+      ['Local biodiversity depends on protecting wetlands and native trees', 'ความหลากหลายทางชีวภาพท้องถิ่นขึ้นอยู่กับการปกป้องพื้นที่ชุ่มน้ำและต้นไม้พื้นถิ่น'],
+      ['More cities are redesigning streets around cyclists and shade trees', 'หลายเมืองกำลังออกแบบถนนใหม่โดยเน้นเลนจักรยานและต้นไม้ให้ร่มเงา'],
+      ['Even small everyday choices add up across millions of households', 'แม้ทางเลือกเล็กๆ ในชีวิตประจำวันก็ส่งผลมหาศาลเมื่อรวมกันหลายล้านครัวเรือน'],
+      ['Preserving nature today is the finest gift we leave future generations', 'การอนุรักษ์ธรรมชาติในวันนี้คือของขวัญล้ำค่าที่สุดที่เราส่งต่อให้คนรุ่นหลัง'],
+    ],
+    [
+      ['Morning yoga', 'โยคะยามเช้า'],
+      ['Steady pace', 'จังหวะที่สม่ำเสมอ'],
+      ['Core strength', 'ความแข็งแรงแกนกลางลำตัว'],
+      ['Active recovery', 'การฟื้นฟูร่างกายแบบเคลื่อนไหวเบาๆ'],
+      ['Start slowly so your muscles warm up safely', 'เริ่มอย่างช้าๆ เพื่อให้กล้ามเนื้ออบอุ่นอย่างปลอดภัย'],
+      ['Consistency matters far more than lifting the heaviest weight', 'ความสม่ำเสมอสำคัญกว่าการยกน้ำหนักที่มากที่สุดหลายเท่า'],
+      ['Running beside the river clears my head after long meetings', 'การวิ่งริมแม่น้ำช่วยให้สมองปลอดโปร่งหลังจากประชุมยาวนาน'],
+      ['Remember to breathe steadily whenever an exercise feels challenging', 'อย่าลืมหายใจอย่างสม่ำเสมอทุกครั้งที่ท่าออกกำลังกายเริ่มท้าทาย'],
+      ['Celebrating small strength milestones keeps motivation alive all year', 'การฉลองความก้าวหน้าเล็กๆ ด้านความแข็งแรงช่วยรักษาแรงบันดาลใจตลอดทั้งปี'],
+      ['Movement transforms stress into clarity, vitality, and quiet self-confidence', 'การเคลื่อนไหวร่างกายเปลี่ยนความเครียดให้เป็นความแจ่มใส พลังชีวิต และความมั่นใจ'],
+    ],
+  ],
+
+  // Section 8 — B2+ Culture, Arts & Entertainment
+  8: [
+    [
+      ['Modern gallery', 'หอศิลป์ร่วมสมัย'],
+      ['Subtle lighting', 'การจัดแสงอันละเมียดละไม'],
+      ['Timeless craft', 'งานหัตถศิลป์เหนือกาลเวลา'],
+      ['Architectural lines', 'เส้นสายทางสถาปัตยกรรม'],
+      ['This exhibition explores memory through natural textures', 'นิทรรศการนี้สำรวจความทรงจำผ่านพื้นผิวจากธรรมชาติ'],
+      ['Notice how silence shapes the atmosphere inside this hall', 'สังเกตดูสิว่าความเงียบช่วยสร้างบรรยากาศภายในโถงนี้ได้อย่างไร'],
+      ['Although the gallery was bustling, that single painting held everyone still', 'แม้หอศิลป์จะคึกคัก แต่ภาพวาดเพียงภาพนั้นกลับสะกดทุกคนให้นิ่งงัน'],
+      ['Traditional craftsmanship gains fresh life when paired with modern design', 'งานฝีมือดั้งเดิมมีชีวิตชีวาขึ้นใหม่เมื่อผสานเข้ากับดีไซน์ร่วมสมัย'],
+      ['Great architecture honors both human comfort and local climate', 'สถาปัตยกรรมที่ยอดเยี่ยมให้เกียรติทั้งความสบายของผู้คนและภูมิอากาศท้องถิ่น'],
+      ['Art invites us to pause and see ordinary moments with renewed wonder', 'ศิลปะชวนให้เราหยุดพักและมองช่วงเวลาธรรมดาด้วยความอัศจรรย์ใจอีกครั้ง'],
+    ],
+    [
+      ['Opening scene', 'ฉากเปิดเรื่อง'],
+      ['Original soundtrack', 'ดนตรีประกอบต้นฉบับ'],
+      ['Compelling plot', 'โครงเรื่องที่น่าติดตาม'],
+      ['Visual storytelling', 'การเล่าเรื่องผ่านภาพ'],
+      ['The cinematography captured Tokyo at dusk brilliantly', 'งานถ่ายภาพยนตร์เก็บภาพโตเกียวยามพลบค่ำได้อย่างงดงามเหลือเกิน'],
+      ['Without spoiling the ending, the final twist is deeply moving', 'ขอไม่สปอยล์ตอนจบนะ แต่จุดหักมุมสุดท้ายซาบซึ้งกินใจมาก'],
+      ['A subtle musical motif returns whenever the protagonist recalls home', 'ทำนองดนตรีแผ่วเบาจะย้อนกลับมาทุกครั้งที่ตัวเอกคิดถึงบ้าน'],
+      ['Subtitled cinema lets audiences experience authentic vocal nuance directly', 'ภาพยนตร์ซับไตเติลทำให้ผู้ชมสัมผัสน้ำเสียงต้นฉบับที่แท้จริงได้โดยตรง'],
+      ['We debated the film’s symbolism over late-night noodles for hours', 'พวกเราถกเถียงเรื่องสัญลักษณ์ในหนังกันระหว่างกินบะหมี่รอบดึกนานหลายชั่วโมง'],
+      ['Unforgettable stories stay with us long after the closing credits fade', 'เรื่องราวที่ยากจะลืมเลือนยังคงอยู่กับเราไปอีกนานแม้เครดิตตอนจบจะจางหายไปแล้ว'],
+    ],
+    [
+      ['Cultural festival', 'เทศกาลวัฒนธรรม'],
+      ['Ancestral recipe', 'สูตรอาหารประจำตระกูล'],
+      ['Seasonal lantern', 'โคมไฟตามฤดูกาล'],
+      ['Living heritage', 'มรดกทางวัฒนธรรมที่มีชีวิต'],
+      ['Every region adds its own signature spice to this dish', 'แต่ละภูมิภาคต่างเติมเครื่องเทศเอกลักษณ์ของตัวเองลงในอาหารจานนี้'],
+      ['Lanterns illuminated the narrow canal throughout the autumn festival', 'โคมไฟส่องสว่างตลอดลำคลองแคบๆ ในช่วงเทศกาลฤดูใบไม้ร่วง'],
+      ['Learning culinary traditions reveals centuries of trade and migration', 'การเรียนรู้ประเพณีอาหารเผยให้เห็นประวัติศาสตร์การค้าและการย้ายถิ่นนับศตวรรษ'],
+      ['Local artisans proudly pass their weaving techniques to younger apprentices', 'ช่างฝีมือท้องถิ่นถ่ายทอดเทคนิคการทอผ้าให้คนรุ่นใหม่ด้วยความภาคภูมิใจ'],
+      ['Hospitality looks different across borders yet always begins with warmth', 'การต้อนรับขับสู้อาจต่างรูปแบบกันในแต่ละพรมแดน แต่เริ่มต้นด้วยความอบอุ่นเสมอ'],
+      ['Celebrating cultural diversity deepens mutual understanding without erasing uniqueness', 'การเฉลิมฉลองความหลากหลายทางวัฒนธรรมช่วยเพิ่มความเข้าใจซึ่งกันและกันโดยไม่ลบเลือนเอกลักษณ์'],
+    ],
+    [
+      ['Acoustic melody', 'ท่วงทำนองอะคูสติก'],
+      ['Poetic lyrics', 'เนื้อเพลงอันไพเราะราวบทกวี'],
+      ['Literary classic', 'วรรณกรรมคลาสสิก'],
+      ['Live orchestra', 'วงออร์เคสตราแสดงสด'],
+      ['Reading translated novels opens intimate windows into distant eras', 'การอ่านนวนิยายแปลเปิดหน้าต่างอันใกล้ชิดสู่ยุคสมัยอันห่างไกล'],
+      ['A single violin note echoed softly across the wooden theater', 'เสียงไวโอลินเพียงโน้ตเดียวก้องกังวานแผ่วเบาไปทั่วโรงละครไม้'],
+      ['Listening to local radio helps learners absorb natural rhythm effortlessly', 'การฟังวิทยุท้องถิ่นช่วยให้ผู้เรียนซึมซับจังหวะภาษาอย่างเป็นธรรมชาติ'],
+      ['This author writes with remarkable restraint and emotional clarity', 'นักเขียนท่านนี้บรรยายด้วยความเรียบง่ายแต่ถ่ายทอดอารมณ์ได้อย่างชัดเจน'],
+      ['Music communicates feelings that sometimes slip past spoken words', 'ดนตรีสื่อสารความรู้สึกที่บางครั้งคำพูดไม่อาจอธิบายได้หมด'],
+      ['Books and melodies link strangers across generations through shared empathy', 'หนังสือและเสียงเพลงเชื่อมโยงคนแปลกหน้าข้ามยุคสมัยด้วยความเข้าใจหัวใจกัน'],
+    ],
+  ],
+
+  // Section 9 — C1 Innovation, Science & Global Affairs
+  9: [
+    [
+      ['Ethical innovation', 'นวัตกรรมที่มีจริยธรรม'],
+      ['Data privacy', 'ความเป็นส่วนตัวของข้อมูล'],
+      ['Empirical evidence', 'หลักฐานเชิงประจักษ์'],
+      ['Systemic impact', 'ผลกระทบเชิงระบบ'],
+      ['Technology should amplify human judgment rather than replace empathy', 'เทคโนโลยีควรช่วยเสริมวิจารณญาณของมนุษย์มากกว่ามาแทนที่ความเห็นอกเห็นใจ'],
+      ['Transparent algorithms build far stronger public confidence over time', 'อัลกอริทึมที่โปร่งใสช่วยสร้างความเชื่อมั่นจากสาธารณชนได้มั่นคงกว่าในระยะยาว'],
+      ['Before adopting any new tool we should weigh unintended consequences carefully', 'ก่อนนำเครื่องมือใหม่มาใช้ เราควรชั่งน้ำหนักผลกระทบที่ไม่คาดคิดอย่างรอบคอบ'],
+      ['Cross-disciplinary research often sparks breakthroughs that isolated labs overlook', 'งานวิจัยข้ามศาสตร์มักจุดประกายการค้นพบครั้งสำคัญที่ห้องแล็บเดี่ยวอาจมองข้าม'],
+      ['Digital literacy is now as foundational to citizenship as reading itself', 'ความรู้เท่าทันดิจิทัลกลายเป็นพื้นฐานสำคัญของพลเมืองยุคใหม่ไม่ต่างจากการอ่านออกเขียนได้'],
+      ['Responsible innovation balances bold experimentation with thoughtful safeguards for society', 'นวัตกรรมอย่างรับผิดชอบสร้างสมดุลระหว่างการทดลองที่กล้าหาญกับมาตรการคุ้มครองสังคมที่รอบคอบ'],
+    ],
+    [
+      ['Global trade', 'การค้าระหว่างประเทศ'],
+      ['Urban resilience', 'ความยืดหยุ่นของเมือง'],
+      ['Public transit', 'ระบบขนส่งสาธารณะ'],
+      ['Civic dialogue', 'บทสนทนาของภาคพลเมือง'],
+      ['Long-term policy requires looking beyond short-term economic cycles', 'นโยบายระยะยาวจำเป็นต้องมองให้ไกลกว่าวัฏจักรเศรษฐกิจระยะสั้น'],
+      ['Investing in public education yields the highest social return of all', 'การลงทุนด้านการศึกษาสาธารณะให้ผลตอบแทนทางสังคมสูงที่สุดในบรรดาทุกด้าน'],
+      ['Walkable neighborhoods simultaneously strengthen local businesses and community health', 'ย่านที่เดินเท้าได้สะดวกช่วยเสริมทั้งธุรกิจท้องถิ่นและสุขภาพของชุมชนไปพร้อมกัน'],
+      ['Although global challenges appear daunting, coordinated local action scales remarkably well', 'แม้ความท้าทายระดับโลกจะดูใหญ่หลวง แต่การลงมือทำร่วมกันในระดับท้องถิ่นขยายผลได้อย่างน่าทึ่ง'],
+      ['Constructive debate thrives when participants critique ideas rather than individuals', 'การถกเถียงอย่างสร้างสรรค์งอกงามเมื่อผู้ร่วมสนทนาวิจารณ์ที่แนวคิดมากกว่าตัวบุคคล'],
+      ['Shared prosperity depends on equitable access to opportunity, knowledge, and clean infrastructure', 'ความมั่งคั่งร่วมกันขึ้นอยู่กับการเข้าถึงโอกาส ความรู้ และโครงสร้างพื้นฐานสะอาดอย่างเท่าเทียม'],
+    ],
+    [
+      ['Scientific method', 'กระบวนการทางวิทยาศาสตร์'],
+      ['Renewable grid', 'โครงข่ายพลังงานหมุนเวียน'],
+      ['Climate adaptation', 'การปรับตัวต่อสภาพภูมิอากาศ'],
+      ['Peer review', 'การตรวจสอบโดยผู้ทรงคุณวุฒิ'],
+      ['Curiosity drives science forward, while rigorous testing keeps it honest', 'ความสงสัยขับเคลื่อนวิทยาศาสตร์ไปข้างหน้า ส่วนการทดสอบที่เข้มงวดรักษาความเที่ยงตรงไว้'],
+      ['Breakthroughs in battery storage are transforming how cities manage peak demand', 'ความก้าวหน้าด้านแบตเตอรี่กักเก็บพลังงานกำลังเปลี่ยนวิธีที่เมืองจัดการช่วงใช้ไฟสูงสุด'],
+      ['Replicating earlier studies is essential to confirm whether findings hold universally', 'การทำซ้ำงานวิจัยก่อนหน้าเป็นสิ่งจำเป็นเพื่อยืนยันว่าผลลัพธ์เป็นจริงในวงกว้าง'],
+      ['Open scientific collaboration accelerated vaccine research at an unprecedented pace', 'ความร่วมมือทางวิทยาศาสตร์แบบเปิดช่วยเร่งการวิจัยวัคซีนให้เร็วขึ้นอย่างไม่เคยมีมาก่อน'],
+      ['Communicating complex research clearly helps citizens make informed everyday decisions', 'การสื่อสารงานวิจัยที่ซับซ้อนให้เข้าใจง่ายช่วยให้ประชาชนตัดสินใจในชีวิตประจำวันได้อย่างมีข้อมูล'],
+      ['Every major discovery reminds us how much of the universe still awaits exploration', 'ทุกการค้นพบครั้งใหญ่ย้ำเตือนเราว่ายังมีอีกมากในจักรวาลที่รอการสำรวจ'],
+    ],
+    [
+      ['Lifelong learning', 'การเรียนรู้ตลอดชีวิต'],
+      ['Critical thinking', 'การคิดเชิงวิพากษ์'],
+      ['Adaptive skill', 'ทักษะการปรับตัว'],
+      ['Intellectual humility', 'ความอ่อนน้อมทางปัญญา'],
+      ['Questioning our own assumptions is the cornerstone of mature reasoning', 'การตั้งคำถามกับสมมติฐานของตัวเองคือรากฐานสำคัญของการใช้เหตุผลอย่างมีวุฒิภาวะ'],
+      ['Modern education shifts focus from memorizing facts to synthesizing ideas', 'การศึกษาสมัยใหม่เปลี่ยนจุดเน้นจากการท่องจำข้อเท็จจริงไปสู่การสังเคราะห์แนวคิด'],
+      ['Learning a foreign language rewires how you frame nuances and perspective', 'การเรียนรู้ภาษาต่างประเทศช่วยปรับมุมมองและวิธีจับความละเอียดอ่อนของความคิด'],
+      ['When experts disagree, examining the underlying criteria clarifies the conversation', 'เมื่อผู้เชี่ยวชาญเห็นต่าง การพิจารณาเกณฑ์พื้นฐานที่ใช้วัดจะช่วยให้บทสนทนาชัดเจนขึ้น'],
+      ['Mentorship flourishes where curiosity is welcomed and honest questions are celebrated', 'การเป็นพี่เลี้ยงเติบโตได้ดีในพื้นที่ที่เปิดรับความสงสัยและชื่นชมคำถามที่ตรงไปตรงมา'],
+      ['Wisdom grows not from having every answer, but from asking sharper questions', 'ปัญญาไม่ได้เติบโตจากการมีทุกคำตอบ แต่จากการรู้จักตั้งคำถามที่เฉียบคมยิ่งขึ้น'],
+    ],
+  ],
+
+  // Section 10 — C2 Sovereign Mastery & Rhetoric
+  10: [
+    [
+      ['Diplomatic tact', 'ชั้นเชิงทางการทูต'],
+      ['Nuanced phrasing', 'การใช้ถ้อยคำอย่างประณีต'],
+      ['Measured response', 'การตอบสนองอย่างสุขุม'],
+      ['Eloquent clarity', 'ความกระจ่างแจ้งอันสละสลวย'],
+      ['With the greatest respect, I see another angle worth weighing', 'ด้วยความเคารพอย่างยิ่ง ฉันมองเห็นอีกมุมหนึ่งที่ควรนำมาพิจารณา'],
+      ['Precision in language often prevents misunderstandings before they take root', 'ความแม่นยำในการใช้ภาษามักช่วยป้องกันความเข้าใจผิดตั้งแต่ก่อนจะก่อตัว'],
+      ['A well-timed pause can carry more persuasion than a dozen hurried arguments', 'การเว้นจังหวะอย่างพอเหมาะอาจมีพลังโน้มน้าวมากกว่าข้อโต้แย้งรีบร้อนนับสิบข้อ'],
+      ['Diplomacy succeeds when both sides leave the table feeling genuinely heard', 'การทูตประสบความสำเร็จเมื่อทั้งสองฝ่ายลุกจากโต๊ะเจรจาด้วยความรู้สึกว่าได้รับการรับฟังอย่างแท้จริง'],
+      ['Rather than dismissing opposing views outright, acknowledge their merit before reframing', 'แทนที่จะปฏิเสธความเห็นต่างทันที จงยอมรับจุดแข็งของมันก่อนแล้วจึงเสนออีกกรอบมุมมอง'],
+      ['True eloquence lies in expressing intricate truths with effortless grace and warmth', 'วาทศิลป์ที่แท้จริงคือการถ่ายทอดความจริงอันซับซ้อนด้วยความสง่างามและอบอุ่นอย่างเป็นธรรมชาติ'],
+    ],
+    [
+      ['Subtle irony', 'การประชดประชันอย่างแยบยล'],
+      ['Silver lining', 'แง่ดีที่ซ่อนอยู่ในความยากลำบาก'],
+      ['Unspoken cue', 'สัญญาณที่ไม่ได้เอ่ยออกมาเป็นคำพูด'],
+      ['Dry wit', 'อารมณ์ขันแบบสุขุมคมคาย'],
+      ['Reading between the lines reveals intentions left politely unsaid', 'การอ่านนัยที่ซ่อนอยู่ช่วยเผยเจตนาที่ถูกเก็บไว้อย่างสุภาพ'],
+      ['Gentle self-deprecating humor puts even the most formal room at ease', 'อารมณ์ขันเบาๆ ที่แซวตัวเองช่วยทำให้แม้แต่ห้องประชุมที่เป็นทางการที่สุดผ่อนคลายลง'],
+      ['Idioms capture centuries of collective wit inside three effortless words', 'สำนวนภาษาเก็บงำปฏิภาณไหวพริบนับศตวรรษไว้ในถ้อยคำเพียงไม่กี่คำ'],
+      ['What sounds direct in one culture may feel unexpectedly abrupt in another', 'สิ่งที่ฟังดูตรงไปตรงมาในวัฒนธรรมหนึ่งอาจฟังดูห้วนเกินคาดในอีกวัฒนธรรมหนึ่ง'],
+      ['Mastering register means shifting seamlessly from boardroom poise to fireside warmth', 'การเชี่ยวชาญระดับภาษาหมายถึงการสลับเปลี่ยนจากความสุขุมในห้องประชุมสู่ความอบอุ่นเป็นกันเองได้อย่างลื่นไหล'],
+      ['Fluency peaks when humor, metaphor, and cadence flow without conscious translation', 'ความคล่องแคล่วถึงจุดสูงสุดเมื่ออารมณ์ขัน อุปมา และจังหวะภาษาไหลรินโดยไม่ต้องแปลในใจ'],
+    ],
+    [
+      ['Keynote address', 'ปาฐกถาหลัก'],
+      ['Rhetorical arc', 'โครงเรื่องทางวาทศิลป์'],
+      ['Resonant metaphor', 'อุปมาที่ก้องกังวานในใจ'],
+      ['Closing cadence', 'จังหวะปิดท้ายอันทรงพลัง'],
+      ['Begin a speech with a vivid human moment rather than abstract statistics', 'เริ่มต้นสุนทรพจน์ด้วยช่วงเวลาที่มีชีวิตของมนุษย์มากกว่าตัวเลขสถิติอันแห้งแล้ง'],
+      ['Strong speakers anchor ambitious visions in concrete, memorable examples', 'นักพูดที่ยอดเยี่ยมยึดโยงวิสัยทัศน์อันยิ่งใหญ่เข้ากับตัวอย่างที่เป็นรูปธรรมและจดจำง่าย'],
+      ['Varying pace and vocal warmth keeps an auditorium engaged from start to finish', 'การปรับเปลี่ยนจังหวะและน้ำเสียงอันอบอุ่นช่วยตรึงความสนใจผู้ฟังทั้งหอประชุมตั้งแต่ต้นจนจบ'],
+      ['Trimming unnecessary jargon turns a dense lecture into an illuminating conversation', 'การตัดศัพท์เทคนิคที่ไม่จำเป็นออกเปลี่ยนการบรรยายที่หนักอึ้งให้เป็นบทสนทนาที่กระจ่างตา'],
+      ['When your closing sentence echoes your opening image, listeners remember the arc', 'เมื่อประโยคปิดท้ายสะท้อนภาพเปิดเรื่อง ผู้ฟังจะจดจำเส้นเรื่องทั้งหมดได้แม่นยำ'],
+      ['Great oratory does not showcase the speaker; it elevates the imagination of the audience', 'วาทศิลป์ชั้นเลิศไม่ได้อวดความเก่งของผู้พูด แต่ช่วยยกระดับจินตนาการของผู้ฟังทั้งมวล'],
+    ],
+    [
+      ['Quiet mastery', 'ความเชี่ยวชาญอันสงบนิ่ง'],
+      ['Cultural fluency', 'ความคล่องแคล่วทางวัฒนธรรม'],
+      ['Global citizen', 'พลเมืองโลก'],
+      ['Boundless horizon', 'ขอบฟ้าอันไร้ขีดจำกัด'],
+      ['Every language you learn grants you a distinct lens on human experience', 'ทุกภาษาที่คุณเรียนรู้มอบเลนส์มุมมองใหม่ต่อประสบการณ์ของความเป็นมนุษย์'],
+      ['Patience and daily ritual transform seemingly distant goals into second nature', 'ความอดทนและวินัยประจำวันเปลี่ยนเป้าหมายที่ดูไกลให้กลายเป็นความคุ้นเคยโดยธรรมชาติ'],
+      ['To converse effortlessly across borders is to build bridges where walls once stood', 'การสนทนาข้ามวัฒนธรรมได้อย่างลื่นไหลคือการสร้างสะพานเชื่อมในที่ที่เคยมีกำแพงขวางกั้น'],
+      ['Refinement is rarely loud; it shows in attentiveness, restraint, and genuine curiosity', 'ความประณีตมักไม่ส่งเสียงดัง แต่มันปรากฏผ่านความใส่ใจ ความพอเหมาะ และความใฝ่รู้อย่างจริงใจ'],
+      ['Having journeyed from first words to sovereign fluency, the entire world feels closer', 'เมื่อเดินทางจากคำแรกสู่ความเชี่ยวชาญสูงสุด โลกทั้งใบก็ดูใกล้ชิดและอบอุ่นยิ่งขึ้น'],
+      ['May your voice carry clarity, empathy, and quiet elegance wherever your travels lead', 'ขอให้เสียงของคุณเปี่ยมด้วยความกระจ่างแจ้ง ความเข้าใจ และความสง่างามในทุกเส้นทางที่ก้าวไป'],
+    ],
+  ],
+};
+
+function wordWeight(en: string): number {
+  const words = en.trim().split(/\s+/).filter(Boolean).length;
+  return words * 100 + en.length;
+}
+
+/**
+ * Returns 10 progressively ordered [en, th] seed phrases tailored to BOTH Section CEFR level (1..10)
+ * AND Unit index (0..19), guaranteed sorted from easiest/shortest [0..3] -> mid [4..7] -> richest [8..9].
+ */
+export function getSeedsForSectionUnit(sectionNum: number, unitIdx: number): SeedPair[] {
+  const theme = TWENTY_UNIT_THEMES[unitIdx % TWENTY_UNIT_THEMES.length];
+
+  // Section 1 (A1): pure beginner foundation seeds sorted strictly shortest -> longest
+  if (sectionNum <= 1) {
+    return [...theme.seeds].sort((a, b) => wordWeight(a[0]) - wordWeight(b[0]));
+  }
+
+  const packs = SECTION_CEFR_PACKS[sectionNum] ?? SECTION_CEFR_PACKS[10];
+  const primaryPack = packs[unitIdx % packs.length];
+  const secondaryPack = packs[(unitIdx + 1) % packs.length];
+
+  // Give each of the 20 units a distinct, non-duplicate mix while strictly preserving CEFR difficulty!
+  const variant = Math.floor(unitIdx / packs.length); // 0..4
+  let combined: SeedPair[];
+  if (sectionNum <= 3 && variant > 0) {
+    // Sections 2–3 (A1+/A2): blend the unit's thematic phrases [4..9] with CEFR pack sentences
+    combined = [
+      primaryPack[0],
+      primaryPack[1],
+      theme.seeds[4],
+      theme.seeds[5],
+      primaryPack[4],
+      primaryPack[5],
+      theme.seeds[7],
+      primaryPack[7],
+      primaryPack[8],
+      primaryPack[9],
+    ];
+  } else if (variant === 0) {
+    combined = [...primaryPack];
+  } else {
+    // Mix primary & secondary CEFR packs by tier so every unit in Sections 4..10 is unique & CEFR-authentic
+    const swap = variant % 2 === 1;
+    combined = [
+      swap ? secondaryPack[0] : primaryPack[0],
+      primaryPack[1],
+      secondaryPack[2],
+      primaryPack[3],
+      swap ? secondaryPack[4] : primaryPack[4],
+      primaryPack[5],
+      secondaryPack[6],
+      primaryPack[7],
+      swap ? secondaryPack[8] : primaryPack[8],
+      primaryPack[9],
+    ];
+  }
+
+  // Deduplicate cleanly and sort strictly easiest/shortest -> richest/longest!
+  const seen = new Set<string>();
+  const unique: SeedPair[] = [];
+  for (const pair of [...combined, ...primaryPack, ...secondaryPack]) {
+    const key = pair[0].trim().toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(pair);
+    }
+    if (unique.length >= 10) break;
+  }
+  return unique.sort((a, b) => wordWeight(a[0]) - wordWeight(b[0]));
+}
